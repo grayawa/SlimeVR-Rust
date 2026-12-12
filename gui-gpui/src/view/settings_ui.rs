@@ -40,7 +40,9 @@ impl SlimeView {
     ) -> AnyElement {
         let entry = if let Some((input, model)) = self.inputs.get_mut(id) {
             if *model != value {
-                input.update(cx, |s, cx| s.set_value(value.clone(), window, cx));
+                if input.read(cx).value().as_ref() != value.as_str() {
+                    input.update(cx, |s, cx| s.set_value(value.clone(), window, cx));
+                }
                 *model = value;
             }
             input.clone()
@@ -52,6 +54,8 @@ impl SlimeView {
                         self.text("onboarding-wifi_creds-ssid.placeholder")
                     } else if id == "wifi-password" {
                         self.text("onboarding-wifi_creds-password.placeholder")
+                    } else if id == "log-search" {
+                        self.text("native-logs-search")
                     } else {
                         String::new()
                     })

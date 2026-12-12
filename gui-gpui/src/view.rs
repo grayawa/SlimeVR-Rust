@@ -3,6 +3,7 @@ mod assignment_ui;
 mod autobone_ui;
 mod checklist_ui;
 mod firmware_ui;
+mod log_view;
 mod mounting_ui;
 mod onboarding_ui;
 mod page_widgets_ui;
@@ -12,6 +13,7 @@ mod reset_ui;
 mod serial_ui;
 mod settings_layout_ui;
 mod settings_ui;
+mod telemetry_charts_ui;
 mod tracker_telemetry_ui;
 mod tracker_ui;
 mod visualization_ui;
@@ -43,6 +45,9 @@ pub struct SlimeView {
     scrolls: HashMap<Page, ScrollHandle>,
     ui_error: Option<String>,
     backend_failed: bool,
+    live_logs: log_view::LogView,
+    telemetry_history: slimevr_gpui::telemetry_history::History,
+    telemetry_metric: slimevr_gpui::telemetry_history::Metric,
     _refresh: Task<()>,
     draft: slimevr_gpui::settings::Draft,
     inputs: HashMap<String, (Entity<gpui_kit::component::input::InputState>, String)>,
@@ -137,6 +142,12 @@ impl SlimeView {
                         this.audio.configure_feedback(&this.preferences.value);
                         let snapshot = this.client.snapshot();
                         let now = std::time::Instant::now();
+                        if visible && this.navigation.page == Page::Settings(Section::Logs) {
+                            this.refresh_logs(now, cx);
+                        }
+                        if visible && let Page::Tracker(key) = this.navigation.page {
+                            this.observe_telemetry(key, &snapshot, now);
+                        }
                         if snapshot.connection == Connection::Connected {
                             this.reset_feedback.observe(snapshot.session, snapshot.reset.as_ref(), now);
                             if snapshot.last_error.is_some() && snapshot.last_error != this.snapshot.last_error { this.reset_feedback.cancel_countdown(); }
@@ -236,6 +247,9 @@ impl SlimeView {
             scrolls: HashMap::new(),
             ui_error: None,
             backend_failed: false,
+            live_logs: Default::default(),
+            telemetry_history: Default::default(),
+            telemetry_metric: Default::default(),
             _refresh: refresh,
             draft: Default::default(),
             inputs: HashMap::new(),
@@ -378,6 +392,10 @@ impl SlimeView {
         }
         if self.navigation.page == Page::Proportions && page != Page::Proportions {
             self.leave_autobone();
+        }
+        if page != self.navigation.page && matches!(page, Page::Tracker(_)) {
+            self.telemetry_history = Default::default();
+            self.telemetry_metric = Default::default();
         }
         self.navigation.go(page);
         self.ui_error = None;
@@ -815,6 +833,7 @@ impl Render for SlimeView {
                 .child(self.relaxed_poses(cx))
                 .into_any_element(),
             Page::Settings(Section::Advanced) => self.advanced_page(window, cx),
+            Page::Settings(Section::Logs) => self.live_log_page(window, cx),
             Page::Settings(Section::Firmware) => self.firmware_page(window, cx),
             Page::Settings(Section::Serial) => {
                 let serial = self.serial(window, cx);

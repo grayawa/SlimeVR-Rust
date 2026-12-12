@@ -77,7 +77,7 @@ fn run() -> Result<(), String> {
             .to_owned()
     });
     preferences.value["lang"] = serde_json::json!(locale);
-    slimevr_gpui::logging::init(paths.logs.clone(), level);
+    slimevr_gpui::logging::init(paths.logs.clone(), level, true);
     slimevr_gpui::logging::write(
         LogLevel::Info,
         "startup",

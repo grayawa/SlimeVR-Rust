@@ -33,6 +33,7 @@ pub struct Tracker {
     pub packet_loss: Option<f32>,
     pub tps: Option<u16>,
     pub rotation: Option<[f32; 4]>,
+    pub reference_rotation: Option<[f32; 4]>,
     pub raw_rotation: Option<[f32; 4]>,
     pub position: Option<[f32; 3]>,
     pub acceleration: Option<[f32; 3]>,
@@ -478,6 +479,9 @@ pub fn decode_verified(bundle: sx::MessageBundle) -> Result<Vec<Update>, String>
                                     tps: tracker.tps(),
                                     rotation: tracker
                                         .rotation_identity_adjusted()
+                                        .map(|q| [q.x(), q.y(), q.z(), q.w()]),
+                                    reference_rotation: tracker
+                                        .rotation_reference_adjusted()
                                         .map(|q| [q.x(), q.y(), q.z(), q.w()]),
                                     raw_rotation: tracker
                                         .rotation()

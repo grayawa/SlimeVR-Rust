@@ -55,6 +55,8 @@ pub struct Snapshot {
     pub session: u64,
     pub connection: Connection,
     pub feed: Option<Feed>,
+    #[serde(skip)]
+    pub feed_received: Option<Instant>,
     pub paused: Option<bool>,
     pub settings: Option<Settings>,
     pub vrchat: Option<Vrchat>,
@@ -114,6 +116,7 @@ impl Shared {
                             _ => false,
                         }) { s.pending = None; }
                         s.feed = Some(feed);
+                        s.feed_received = Some(Instant::now());
                     }
                     Update::Reset(reset) => {
                         let matches = s.pending.as_ref().is_some_and(|p| matches!(p.command, Command::Reset(kind) if p.tx == reset.tx && kind.wire().0 == reset.kind));
@@ -249,6 +252,7 @@ impl Shared {
         self.update(|s| {
             s.connection = Connection::Disconnected;
             s.feed = None;
+            s.feed_received = None;
             s.paused = None;
             s.settings = None;
             s.vrchat = None;

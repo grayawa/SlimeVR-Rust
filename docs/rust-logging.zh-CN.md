@@ -14,6 +14,12 @@
 
 Windows 应用数据目录为 `%APPDATA%\dev.slimevr.SlimeVR`；Linux GPUI 为 `${XDG_CONFIG_HOME:-$HOME/.config}/dev.slimevr.SlimeVR`。其他 Tauri 平台路径见 [宿主 README](../gui/README.tauri.md)。
 
+## GPUI 实时日志
+
+在 **设置 → 实用工具 → 实时日志** 查看本次启动的近期记录。页面合并 GPUI 与其启动的后端日志，最多保留 1000 条，占用上限约 4 MiB。列表按最近记录优先排列，支持按来源、级别和关键词筛选。点击一行查看或复制消息，暂停更新可固定当前列表。
+
+**导出筛选结果** 按时间顺序保存 JSON Lines，包含完整的时间、级别、来源和消息。较早的轮转记录和独立启动的后端日志可通过其原始文件收集。
+
 ## 日志级别
 
 | 级别    | 内容                                                                               |

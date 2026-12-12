@@ -380,6 +380,9 @@ impl SlimeView {
                     let body=this.snapshot.feed.as_ref().and_then(|f|f.trackers.iter().find(|t|t.key==key)).map(|t|t.body).unwrap_or(0);
                     this.rpc("AssignTrackerRequest",json!({"tracker_id":{"device_id":{"id":key.device},"tracker_num":key.sensor},"body_position":body,"display_name":name}),cx);
                 }))));
+        if !t.computed {
+            settings = settings.child(self.telemetry_panel(cx));
+        }
         if key.device != 0 && !t.computed {
             settings = settings
                 .child(

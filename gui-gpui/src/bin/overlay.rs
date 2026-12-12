@@ -751,7 +751,7 @@ fn run() -> Result<(), String> {
         return Err("SteamVR texture output currently supports Windows. Use --preview for desktop validation.".into());
     }
     let paths = Paths::new()?;
-    slimevr_gpui::logging::init(paths.logs.join("overlay"), options.log_level);
+    slimevr_gpui::logging::init(paths.logs.join("overlay"), options.log_level, false);
     // Keep this independent from the desktop client's single-instance lock.
     let _instance = if options.demo {
         None

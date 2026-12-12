@@ -15,6 +15,7 @@ pub mod exit_warning;
 pub mod firmware;
 pub mod json_form;
 pub mod locales;
+pub mod log_history;
 pub mod logging;
 pub mod presence;
 pub mod proportions;
@@ -30,6 +31,7 @@ pub mod battery;
 pub mod checklist;
 pub mod dashboard;
 pub mod overlay;
+pub mod telemetry_history;
 pub mod tracker_list;
 
 pub mod settings_layout;

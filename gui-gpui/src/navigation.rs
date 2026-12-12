@@ -18,6 +18,7 @@ pub enum Section {
     Firmware,
     Onboarding,
     Advanced,
+    Logs,
 }
 impl Section {
     pub const GROUPS: &'static [(&'static str, &'static [Self])] = &[
@@ -49,6 +50,7 @@ impl Section {
                 Self::Firmware,
                 Self::Onboarding,
                 Self::Advanced,
+                Self::Logs,
             ],
         ),
     ];
@@ -71,6 +73,7 @@ impl Section {
             Self::Firmware => "settings-sidebar-firmware-tool",
             Self::Onboarding => "navbar-onboarding",
             Self::Advanced => "settings-sidebar-advanced",
+            Self::Logs => "native-live-logs",
         }
     }
 }

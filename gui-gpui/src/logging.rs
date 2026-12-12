@@ -1,11 +1,14 @@
 //! One synchronized writer for frontend, desktop lifecycle and backend diagnostics.
-use crate::log_level::LogLevel;
+use crate::{
+    log_history::{History, Record},
+    log_level::LogLevel,
+};
 use serde_json::{Value, json};
 use std::{
     fs::{File, OpenOptions},
     io::{BufWriter, Write},
     path::PathBuf,
-    sync::Mutex,
+    sync::{Arc, Mutex},
 };
 
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
@@ -14,6 +17,7 @@ const ARCHIVES: usize = 4;
 pub struct Logger {
     level: LogLevel,
     writer: Mutex<Writer>,
+    recent: Option<Mutex<History>>,
 }
 struct Writer {
     directory: PathBuf,
@@ -22,9 +26,10 @@ struct Writer {
     max_bytes: u64,
 }
 impl Logger {
-    pub fn new(directory: PathBuf, level: LogLevel) -> Self {
+    pub fn new(directory: PathBuf, level: LogLevel, capture_history: bool) -> Self {
         Self {
             level,
+            recent: capture_history.then(Mutex::default),
             writer: Mutex::new(Writer {
                 directory,
                 file: None,
@@ -46,14 +51,18 @@ impl Logger {
         let time = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|e| e.to_string())?
-            .as_millis();
+            .as_millis() as u64;
         let mut line = serde_json::to_vec(&json!({"time":time / 1000, "time_ms":time, "level":level, "source":source, "args":args})).map_err(|e| e.to_string())?;
         line.push(b'\n');
-        self.writer
-            .lock()
-            .map_err(|e| e.to_string())?
-            .append(&line)
-            .map_err(|e| e.to_string())
+        let mut writer = self.writer.lock().map_err(|e| e.to_string())?;
+        let written = writer.append(&line);
+        if let Some(recent) = &self.recent {
+            recent
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(time, level, source, args, line);
+        }
+        written.map_err(|e| e.to_string())
     }
 }
 impl Writer {
@@ -154,8 +163,12 @@ pub fn status_level(kind: &str, message: &str) -> LogLevel {
 }
 
 static LOGGER: std::sync::OnceLock<Logger> = std::sync::OnceLock::new();
-pub fn init(directory: PathBuf, level: LogLevel) {
-    let _ = LOGGER.set(Logger::new(directory, level));
+pub fn recent_after(revision: u64) -> Option<(u64, Vec<Arc<Record>>)> {
+    LOGGER.get()?.recent.as_ref()?.lock().ok()?.after(revision)
+}
+
+pub fn init(directory: PathBuf, level: LogLevel, capture_history: bool) {
+    let _ = LOGGER.set(Logger::new(directory, level, capture_history));
 }
 pub fn write(level: LogLevel, source: &str, message: &str) {
     if let Some(logger) = LOGGER.get()
@@ -205,7 +218,7 @@ mod tests {
     fn filters_before_opening_and_keeps_warnings_with_source_and_millisecond_time() {
         let directory = directory();
         let path = directory.path().to_path_buf();
-        let logger = Logger::new(path.clone(), LogLevel::Info);
+        let logger = Logger::new(path.clone(), LogLevel::Info, true);
         logger
             .append(LogLevel::Debug, "backend", &[json!("pose")])
             .unwrap();
@@ -222,13 +235,26 @@ mod tests {
             line["time"].as_u64().unwrap(),
             line["time_ms"].as_u64().unwrap() / 1000
         );
-        drop(logger);
+        let (_, visible) = logger
+            .recent
+            .as_ref()
+            .unwrap()
+            .lock()
+            .unwrap()
+            .after(0)
+            .unwrap();
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].message, "timeout");
+        assert_eq!(
+            crate::log_history::export(&visible),
+            std::fs::read(path.join("gui-gpui.log")).unwrap()
+        );
     }
     #[test]
     fn rotation_and_concurrent_writes_keep_complete_records_and_newest_files() {
         let directory = directory();
         let path = directory.path().to_path_buf();
-        let logger = Logger::new(path.clone(), LogLevel::Info);
+        let logger = Logger::new(path.clone(), LogLevel::Info, true);
         logger.writer.lock().unwrap().max_bytes = 300;
         let logger = Arc::new(logger);
         let workers: Vec<_> = (0..4)
@@ -269,7 +295,7 @@ mod tests {
         let directory = directory();
         let path = directory.path().to_path_buf();
         std::fs::write(path.join("gui-gpui.log"), "old log".repeat(100)).unwrap();
-        let logger = Logger::new(path.clone(), LogLevel::Info);
+        let logger = Logger::new(path.clone(), LogLevel::Info, true);
         logger.writer.lock().unwrap().max_bytes = 300;
         logger
             .append(LogLevel::Info, "desktop", &[json!("startup")])

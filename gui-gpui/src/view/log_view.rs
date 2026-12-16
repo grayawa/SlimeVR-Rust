@@ -1,5 +1,6 @@
 use super::*;
 use slimevr_gpui::{
+    log_display::{self, DisplayLog},
     log_history::{self, Record},
     log_level::LogLevel,
     logging,
@@ -14,7 +15,11 @@ pub(super) struct LogView {
     paused: bool,
     level: Option<LogLevel>,
     source: Option<String>,
-    detail: Option<Arc<Record>>,
+    technical: bool,
+    locale: String,
+    summaries: HashMap<u64, Arc<DisplayLog>>,
+    detail: Option<u64>,
+    detail_fields: Vec<(String, String)>,
     scroll: UniformListScrollHandle,
 }
 
@@ -39,7 +44,27 @@ impl SlimeView {
     ) -> AnyElement {
         let search = self.local_input("log-search", "", false, window, cx);
         let query = self.form_value("log-search", "").trim().to_lowercase();
+        let locale = self.preferences.value["lang"].as_str().unwrap_or("en");
+        let logs = &mut self.live_logs;
+        if logs.locale != locale {
+            logs.locale = locale.to_owned();
+            logs.summaries.clear();
+            logs.detail = None;
+            logs.detail_fields.clear();
+        }
+        if let Some(first) = logs.records.first() {
+            logs.summaries.retain(|id, _| *id >= first.id);
+        }
+        for r in &logs.records {
+            logs.summaries.entry(r.id).or_insert_with(|| {
+                Arc::new(log_display::describe(
+                    &self.l10n, &r.source, &r.message, r.level,
+                ))
+            });
+        }
         let logs = &self.live_logs;
+        let technical = logs.technical;
+        let selected = logs.detail;
         let source_choices = logs
             .records
             .iter()
@@ -49,8 +74,12 @@ impl SlimeView {
         let filtered: Vec<_> = logs
             .records
             .iter()
-            .filter(|r| r.matches(logs.level, logs.source.as_deref(), &query))
-            .cloned()
+            .filter_map(|r| {
+                let display = &logs.summaries[&r.id];
+                display
+                    .matches(r, logs.level, logs.source.as_deref(), &query)
+                    .then(|| (r.clone(), display.clone()))
+            })
             .collect();
 
         let levels = [
@@ -117,7 +146,7 @@ impl SlimeView {
                 menu
             });
 
-        let export_records = filtered.clone();
+        let export_records: Vec<_> = filtered.iter().map(|(record, _)| record.clone()).collect();
         let toolbar = div()
             .h_flex()
             .flex_wrap()
@@ -158,20 +187,42 @@ impl SlimeView {
                     })),
             );
 
-        let detail = logs
-            .detail
-            .as_ref()
-            .filter(|r| r.matches(logs.level, logs.source.as_deref(), &query))
+        let detail = filtered
+            .iter()
+            .find(|(r, _)| Some(r.id) == logs.detail)
             .cloned();
         let available_height =
-            f32::from(window.viewport_size().height) - if detail.is_some() { 390. } else { 230. };
+            f32::from(window.viewport_size().height) - if detail.is_some() { 450. } else { 230. };
         let mut page = div()
             .v_flex()
             .gap_3()
             .child(
                 div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(self.text("native-logs-session")),
+                    .h_flex()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(self.text("native-logs-session")),
+                    )
+                    .child(
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .child(
+                                Switch::new("logs-technical")
+                                    .small()
+                                    .checked(technical)
+                                    .accessibility_label(self.text("native-log-technical"))
+                                    .on_click(cx.listener(|this, enabled, _, cx| {
+                                        this.live_logs.technical = *enabled;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(self.text("native-log-technical")),
+                    ),
             )
             .child(toolbar);
         if filtered.is_empty() {
@@ -184,7 +235,7 @@ impl SlimeView {
         let items = uniform_list("live-log-entries", filtered.len(), move |range, _, cx| {
             range
                 .map(|index| {
-                    let record = filtered[filtered.len() - index - 1].clone();
+                    let (record, display) = filtered[filtered.len() - index - 1].clone();
                     let date = i64::try_from(record.time_ms)
                         .ok()
                         .and_then(chrono::DateTime::from_timestamp_millis)
@@ -194,15 +245,18 @@ impl SlimeView {
                                 .to_string()
                         })
                         .unwrap_or_default();
-                    let message = record
-                        .message
-                        .lines()
-                        .next()
-                        .unwrap_or("")
-                        .chars()
-                        .take(500)
-                        .collect::<String>();
-                    let level_color = match record.level {
+                    let message = if technical {
+                        &record.message
+                    } else {
+                        &display.summary
+                    }
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .chars()
+                    .take(500)
+                    .collect::<String>();
+                    let level_color = match display.level {
                         LogLevel::Error => cx.theme().danger,
                         LogLevel::Warn => cx.theme().warning,
                         LogLevel::Info => cx.theme().foreground,
@@ -220,6 +274,7 @@ impl SlimeView {
                         .cursor_pointer()
                         .border_b_1()
                         .border_color(cx.theme().border)
+                        .when(selected == Some(record.id), |d| d.bg(cx.theme().secondary))
                         .hover(|d| d.bg(cx.theme().secondary))
                         .child(
                             div()
@@ -233,7 +288,7 @@ impl SlimeView {
                                 .w(px(48.))
                                 .flex_shrink_0()
                                 .text_color(level_color)
-                                .child(record.level.as_str()),
+                                .child(display.level.as_str()),
                         )
                         .child(
                             div()
@@ -245,7 +300,13 @@ impl SlimeView {
                         .child(div().flex_1().min_w_0().truncate().child(message))
                         .on_click(move |_, _, cx| {
                             let _ = view.update(cx, |this, cx| {
-                                this.live_logs.detail = Some(record.clone());
+                                this.live_logs.detail =
+                                    (this.live_logs.detail != Some(record.id)).then_some(record.id);
+                                this.live_logs.detail_fields = if this.live_logs.detail.is_some() {
+                                    log_display::fields(&this.l10n, &record.message)
+                                } else {
+                                    Vec::new()
+                                };
                                 cx.notify();
                             });
                         })
@@ -258,8 +319,46 @@ impl SlimeView {
         .bg(cx.theme().popover)
         .rounded_lg();
         page = page.child(items);
-        if let Some(record) = detail {
-            let message = record.message.clone();
+        if let Some((record, display)) = detail {
+            let summary = display.summary.clone();
+            let mut content = div()
+                .id((
+                    "log-message",
+                    record.id as usize * 2 + usize::from(technical),
+                ))
+                .v_flex()
+                .gap_1()
+                .max_h(px(154.))
+                .overflow_y_scroll()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(summary.clone()),
+                );
+            if technical && summary != record.message {
+                content = content.child(record.message.clone());
+            } else {
+                let fields = &logs.detail_fields;
+                if fields.is_empty() && summary != record.message {
+                    content = content.child(record.message.clone());
+                }
+                for (key, value) in fields {
+                    content = content.child(
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .items_start()
+                            .child(
+                                div()
+                                    .w(px(185.))
+                                    .flex_shrink_0()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(key.clone()),
+                            )
+                            .child(div().flex_1().min_w_0().child(value.clone())),
+                    );
+                }
+            }
             page = page.child(
                 div()
                     .v_flex()
@@ -270,15 +369,35 @@ impl SlimeView {
                     .child(
                         div()
                             .h_flex()
-                            .justify_end()
+                            .flex_wrap()
                             .gap_2()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(format!(
+                                        "{} · {}",
+                                        record.source,
+                                        display.level.as_str()
+                                    )),
+                            )
                             .child(
                                 Button::new("logs-copy")
                                     .small()
-                                    .label(self.text("native-logs-copy"))
+                                    .label(self.text("native-log-copy"))
                                     .on_click(move |_, _, cx| {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
-                                            message.clone(),
+                                            summary.clone(),
+                                        ))
+                                    }),
+                            )
+                            .child(
+                                Button::new("logs-copy-json")
+                                    .small()
+                                    .label(self.text("native-log-json"))
+                                    .on_click(move |_, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            record.raw_json().to_owned(),
                                         ))
                                     }),
                             )
@@ -288,17 +407,12 @@ impl SlimeView {
                                     .label(self.text("native-close"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.live_logs.detail = None;
+                                        this.live_logs.detail_fields.clear();
                                         cx.notify();
                                     })),
                             ),
                     )
-                    .child(
-                        div()
-                            .id("log-message")
-                            .max_h(px(105.))
-                            .overflow_y_scroll()
-                            .child(record.message.clone()),
-                    ),
+                    .child(content),
             );
         }
         page.into_any_element()

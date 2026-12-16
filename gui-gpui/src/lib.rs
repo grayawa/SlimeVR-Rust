@@ -15,6 +15,7 @@ pub mod exit_warning;
 pub mod firmware;
 pub mod json_form;
 pub mod locales;
+pub mod log_display;
 pub mod log_history;
 pub mod logging;
 pub mod presence;

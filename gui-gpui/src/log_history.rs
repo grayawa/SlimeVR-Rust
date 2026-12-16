@@ -16,6 +16,17 @@ pub struct Record {
 }
 
 impl Record {
+    pub fn raw_json(&self) -> &str {
+        if self.message.trim_start().starts_with('{')
+            && serde_json::from_str::<Value>(&self.message).is_ok()
+        {
+            &self.message
+        } else {
+            std::str::from_utf8(&self.line)
+                .expect("JSON Lines are UTF-8")
+                .trim_end()
+        }
+    }
     pub fn matches(&self, level: Option<LogLevel>, source: Option<&str>, query: &str) -> bool {
         level.is_none_or(|level| self.level == level)
             && source.is_none_or(|source| self.source == source)

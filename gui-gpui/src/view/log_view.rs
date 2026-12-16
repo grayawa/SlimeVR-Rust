@@ -69,27 +69,26 @@ impl SlimeView {
             .1
             .clone();
         let view = cx.entity().downgrade();
-        let level_button =
-            Button::new("logs-level")
-                .label(level_label)
-                .dropdown_menu(move |mut menu, _, _| {
-                    for (level, label) in &levels {
-                        let level = *level;
-                        let view = view.clone();
-                        menu = menu.item(PopupMenuItem::new(label.clone()).on_click(
-                            move |_, _, cx| {
-                                let _ = view.update(cx, |this, cx| {
-                                    this.live_logs.level = level;
-                                    this.live_logs
-                                        .scroll
-                                        .scroll_to_item_strict(0, ScrollStrategy::Top);
-                                    cx.notify();
-                                });
-                            },
-                        ));
-                    }
-                    menu
-                });
+        let level_button = Button::new("logs-level")
+            .label(level_label)
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
+                for (level, label) in &levels {
+                    let level = *level;
+                    let view = view.clone();
+                    menu =
+                        menu.item(PopupMenuItem::new(label.clone()).on_click(move |_, _, cx| {
+                            let _ = view.update(cx, |this, cx| {
+                                this.live_logs.level = level;
+                                this.live_logs
+                                    .scroll
+                                    .scroll_to_item_strict(0, ScrollStrategy::Top);
+                                cx.notify();
+                            });
+                        }));
+                }
+                menu
+            });
 
         let all_sources = self.text("native-logs-all-sources");
         let source_label = logs.source.clone().unwrap_or_else(|| all_sources.clone());
@@ -99,6 +98,7 @@ impl SlimeView {
         let view = cx.entity().downgrade();
         let source_button = Button::new("logs-source")
             .label(source_label)
+            .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, _| {
                 for (source, label) in &choices {
                     let source = source.clone();

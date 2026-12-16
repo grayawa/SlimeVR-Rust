@@ -613,7 +613,7 @@ impl PoseEngine {
             if !calibrated.is_rotation() {
                 return Err("invalid calibrated rotation".into());
             }
-            let first_rotation = s.raw.is_none();
+            let previous_ms = s.raw.as_ref().map(|r| r.received_at_ms);
             s.raw = Some(Timed {
                 value: q,
                 received_at_ms: sample.received_at_ms,
@@ -623,11 +623,11 @@ impl PoseEngine {
                 SensorStatus::Disconnected | SensorStatus::TimedOut => SensorStatus::Ok,
                 status => status,
             };
-            if first_rotation {
-                // Initialize the session filter from its first calibrated rotation.
-                s.filter.reset(calibrated, calibrated);
+            if let Some(previous) = previous_ms {
+                let elapsed = sample.received_at_ms.saturating_sub(previous);
+                s.filter.add_after(calibrated, elapsed as f32 * 0.001);
             } else {
-                s.filter.add(calibrated);
+                s.filter.reset(calibrated, calibrated);
             }
         }
         if let Some(a) = sample.server_acceleration {
@@ -965,7 +965,12 @@ impl PoseEngine {
             }
         }
         for (key, s) in &mut self.trackers {
-            s.filter.update(dt);
+            s.filter.update_at(
+                dt,
+                s.raw
+                    .as_ref()
+                    .map(|raw| at.saturating_sub(raw.received_at_ms)),
+            );
             s.calibration.tick(dt);
             let rotation = s.rotation();
             if rotation.is_some_and(|q| !q.is_rotation()) {

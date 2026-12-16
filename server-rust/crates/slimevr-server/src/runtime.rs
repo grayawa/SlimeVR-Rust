@@ -1,7 +1,7 @@
 mod budget;
 mod ingress;
 mod replies;
-mod timing;
+pub(crate) mod timing;
 use crate::{
     api::{self, FrontendConfig, Service},
     log_level::LogLevel,

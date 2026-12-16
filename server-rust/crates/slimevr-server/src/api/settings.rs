@@ -2,6 +2,9 @@ use super::{protocol::rpc_frame, FrontendConfig};
 use slimevr_core::{alignment::RelaxedPose, calibration::ArmsResetMode, filtering::FilterType};
 use solarxr_protocol::{datatypes as dt, rpc};
 
+// Private extension to the pinned SolarXR filtering enum.
+const HYBRID: dt::FilteringType = dt::FilteringType(3);
+
 pub fn frame(tx: u32, c: &FrontendConfig) -> Vec<u8> {
     rpc_frame(rpc::RpcMessage::SettingsResponse, tx, |f| {
         let p = &c.pose;
@@ -13,6 +16,7 @@ pub fn frame(tx: u32, c: &FrontendConfig) -> Vec<u8> {
                     FilterType::None => dt::FilteringType::NONE,
                     FilterType::Smoothing => dt::FilteringType::SMOOTHING,
                     FilterType::Prediction => dt::FilteringType::PREDICTION,
+                    FilterType::Hybrid => HYBRID,
                 },
                 amount: p.filter.amount,
             },
@@ -298,6 +302,7 @@ pub fn change(
             dt::FilteringType::NONE => FilterType::None,
             dt::FilteringType::SMOOTHING => FilterType::Smoothing,
             dt::FilteringType::PREDICTION => FilterType::Prediction,
+            HYBRID => FilterType::Hybrid,
             _ => return Err("unknown filter".into()),
         };
         p.filter.amount = v.amount();

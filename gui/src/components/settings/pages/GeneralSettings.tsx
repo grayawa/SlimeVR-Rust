@@ -734,6 +734,17 @@ export function GeneralSettings() {
                 )}
                 value={FilteringType.PREDICTION.toString()}
               />
+              <Radio
+                control={control}
+                name="filtering.type"
+                label={l10n.getString(
+                  'settings-general-tracker_mechanics-filtering-type-hybrid'
+                )}
+                description={l10n.getString(
+                  'settings-general-tracker_mechanics-filtering-type-hybrid-description'
+                )}
+                value="3"
+              />
             </div>
             <div className="flex gap-5 pt-5 md:flex-row flex-col">
               <NumberSelector

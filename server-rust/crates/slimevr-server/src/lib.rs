@@ -1,4 +1,5 @@
 pub mod api;
+pub mod benchmark;
 pub mod bvh;
 pub mod config;
 #[path = "../../../../shared/log_level.rs"]

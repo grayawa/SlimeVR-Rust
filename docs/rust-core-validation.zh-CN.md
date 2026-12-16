@@ -2,6 +2,37 @@
 
 参考提交：`83941fd38e91cc91ca6b360deab5c2ae986dd1b6`。结果描述相同合成输入下的移植差异及功能验证；实机精度按真实动作与定位参考测量。
 
+## 混合滤波与离线基准
+
+在 **设置 → 追踪器设置 → 滤波** 选择 **混合型（实验性）**，从 20% 强度开始试用。默认模式为预测型。混合型采用 SlimeVR-Rust 的单滑杆旋转算法，设计参考 [SlimeVR v22 RC6 的滤波处理器](https://github.com/SlimeVR/SlimeVR-Server/blob/v22.0.0-rc.6/server/core/src/main/java/dev/slimevr/skeleton/inputprocessors/filtering.kt)。上游使用独立的平滑和预测参数，并处理加速度与位置。
+
+在 Windows 便携包目录打开 PowerShell，运行内置的六点合成动作。每次运行依次比较原始、平滑、预测、混合四种模式。输出为一条 JSON 记录。
+
+```powershell
+.\slimevr-server.exe benchmark --amount 0.2 | Set-Content -Encoding utf8 synthetic.json
+```
+
+### 录制一次，重复比较
+
+先在桌面端完成追踪器分配并保存，随后退出桌面端和占用追踪器端口的服务。以下命令使用配置副本启动后端，录制 60 秒，按当前设备许可列表接收输入。录制时可依次尝试站立、快速转身、急停和单脚抬腿。每次录制使用新的文件名。
+
+```powershell
+Copy-Item "$env:APPDATA\dev.slimevr.SlimeVR\vrconfig.yml" .\bench-config.yml
+.\slimevr-server.exe listen --api-bind 127.0.0.1:21110 --config .\bench-config.yml --record .\motion.jsonl --run-for 60
+.\slimevr-server.exe benchmark .\motion.jsonl --amount 0.2 | Set-Content -Encoding utf8 motion-20.json
+.\slimevr-server.exe benchmark .\motion.jsonl --amount 0.5 | Set-Content -Encoding utf8 motion-50.json
+```
+
+`motion.jsonl` 是接收器回放文件，含原始数据包、设备地址、配置、操作和解算时刻。分享前请检查个人信息。日常的 `gui-gpui.log` 适用于运行诊断。回放时按录制顺序验证接收器应答，四个解算器共用输入与时间轴。每次配置变更都保留本次比较的模式和强度。旧录制可用 `--config` 提供初始绑定，内嵌配置优先。
+
+### 阅读报告
+
+- `sample_ms` 和 `solve_ms` 分别统计单次姿态样本处理及单次解算的耗时，单位为毫秒，输出 p50、p95、p99、p999 和最大值。比较性能时请使用同一台机器的 Release 构建，重复运行并检查 `ticks`。建议至少采集 1000 个样本再解读 p999。
+- `filter_impact_rms_deg` 表示被选中传感器的滤波输出与校准输入间的角度差 RMS。数值包含主动预测和延迟造成的偏差。实际动作精度需要独立定位参考。
+- `locked_foot_travel_m` 按左、右脚累计连续锁定帧间的水平移动距离，单位为米。结合 `locked_foot_intervals` 比较覆盖范围。有效区间为空时输出 `null`。
+- 合成场景的 `motion` 使用 8 ms 采样、4 ms 解算和每秒 180° 的转动。静止段在正负 0.1° 之间交替，`static_rms_deg` 表示相对静止真值的角度 RMS。`crossing_lag_ms` 表示首次越过 45° 的时刻相对参考轨迹的偏差，负数表示提前。`overshoot_deg` 表示停止后超出 90° 的最大角度。
+- `loss` 模拟 60 ms 样本中断，`stall` 在逻辑时间轴上跳过 100 ms 的采样与解算。`peak_error_deg` 统计中断结束后观测窗口中的最大角误差。`recovery_ms` 从中断结束计时，取连续五帧误差均在 1° 以内的首帧时间。窗口内未恢复时输出 `null`。系统满载下的实际调度延迟见 [运行时性能](rust-udp-runtime-performance.zh-CN.md)。
+
 ## 参考源码与 fixtures
 
 Rust 算法测试读取提交到仓库的 golden fixtures。参考生成工具位于 `server-rust/tools/`，通过固定的上游提交读取 Java / Kotlin 源码，并在隔离目录中构建测试适配器。参考版本为 [83941fd38e91cc91ca6b360deab5c2ae986dd1b6](https://github.com/SlimeVR/SlimeVR-Server/tree/83941fd38e91cc91ca6b360deab5c2ae986dd1b6)。

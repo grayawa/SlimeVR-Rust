@@ -8,13 +8,13 @@ const LINEAR: usize = 512;
 const SUB_BUCKETS: usize = 256;
 const BUCKETS: usize = LINEAR + (64 - 9) * SUB_BUCKETS;
 
-struct Histogram {
+pub(crate) struct Histogram {
     buckets: Box<[u64]>,
     count: u64,
     max: Duration,
 }
 impl Histogram {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             buckets: vec![0; BUCKETS].into_boxed_slice(),
             count: 0,
@@ -36,13 +36,13 @@ impl Histogram {
         let mantissa = (index - LINEAR) % SUB_BUCKETS + SUB_BUCKETS;
         ((((mantissa + 1) as u128) << shift) - 1).min(u64::MAX as u128) as u64
     }
-    fn record(&mut self, duration: Duration) {
+    pub(crate) fn record(&mut self, duration: Duration) {
         let us = duration.as_nanos().div_ceil(1000).min(u64::MAX as u128) as u64;
         self.buckets[Self::index(us)] += 1;
         self.count += 1;
         self.max = self.max.max(duration);
     }
-    fn percentiles(&self) -> Option<Percentiles> {
+    pub(crate) fn percentiles(&self) -> Option<Percentiles> {
         if self.count == 0 {
             return None;
         }
@@ -77,7 +77,7 @@ impl Histogram {
 }
 
 #[derive(Debug, Serialize)]
-pub(super) struct Percentiles {
+pub(crate) struct Percentiles {
     pub p50: f64,
     pub p95: f64,
     pub p99: f64,

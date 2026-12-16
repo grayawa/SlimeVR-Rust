@@ -78,6 +78,11 @@ def visit(typ):
     if e['kind']=='union':
         for variant,_ in e['variants']:visit(resolve(variant,e['ns']))
 visit('solarxr_protocol.rpc.RpcMessageHeader');visit('solarxr_protocol.pub_sub.PubSubHeader')
+# SlimeVR-Rust extends the pinned SolarXR filtering enum on the wire.
+filters = entities['solarxr_protocol.datatypes.FilteringType']['variants']
+if ('HYBRID', 3) not in filters:
+    assert all(key != 'HYBRID' and value != 3 for key, value in filters)
+    filters.append(('HYBRID', 3))
 for typ in sorted(needed):
     e=entities[typ];n=ident(typ);t=rp(typ);fields=e['fields']
     if e['kind']=='enum':

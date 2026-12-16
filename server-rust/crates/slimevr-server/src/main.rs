@@ -109,6 +109,17 @@ enum Command {
         #[arg(long = "serial-port")]
         serial_ports: Vec<String>,
     },
+    /// Compare all rotation filters on a capture or the built-in six-tracker motion.
+    Benchmark {
+        /// UDP journal from listen --record with pose solving enabled.
+        file: Option<PathBuf>,
+        /// Override the initial pose for a journal without embedded settings.
+        #[arg(long, requires = "file")]
+        config: Option<PathBuf>,
+        /// Common strength in 0..=1 for all four runs.
+        #[arg(long, default_value_t = 0.2)]
+        amount: f32,
+    },
     /// Replay recorded events locally and verify exact receiver reply bytes.
     Replay {
         file: PathBuf,
@@ -263,6 +274,15 @@ async fn run() -> Result<(), Box<dyn Error>> {
             runtime::print_json(
                 &serde_json::json!({"type":"replay_complete", "records":result.records, "verified_replies":result.verified_replies}),
             )?;
+        }
+        Command::Benchmark {
+            file,
+            config,
+            amount,
+        } => {
+            let report =
+                slimevr_server::benchmark::compare(file.as_deref(), config.as_deref(), amount)?;
+            runtime::print_json(&report)?;
         }
         Command::Decode { hex } => {
             runtime::print_json(&protocol::parse(&recording::decode_hex(&hex)?)?)?;

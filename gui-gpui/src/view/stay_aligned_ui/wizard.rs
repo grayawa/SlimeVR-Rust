@@ -309,17 +309,20 @@ impl SlimeView {
         let mut left = div()
             .id("stay-wizard-steps")
             .v_flex()
-            .gap_3()
             .w_full()
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.stay_aligned.scroll)
+            .on_scroll_wheel(cx.listener(|this, _, _, _| {
+                this.stay_aligned.step_scroll = None;
+            }))
             .p_4()
             .rounded_lg()
             .bg(cx.theme().muted)
             .child(
                 div()
                     .h_flex()
+                    .mb_3()
                     .justify_between()
                     .items_center()
                     .child(
@@ -342,11 +345,14 @@ impl SlimeView {
                 left_width - 32.,
                 window,
             ));
-        let mut steps = div().v_flex().ml_4().mt_2();
+        // Direct children expose their measured positions through the scroll handle.
         for (index, step) in Step::ALL.into_iter().enumerate() {
             let active = step == self.stay_aligned.wizard.step;
             let done = index < (self.stay_aligned.wizard.step as usize);
             let mut row = div()
+                .ml_4()
+                .when(index == 0, |d| d.mt_5())
+                .flex_shrink_0()
                 .relative()
                 .v_flex()
                 .gap_2()
@@ -405,9 +411,8 @@ impl SlimeView {
             if active {
                 row = row.child(self.stay_aligned_step_body(content_width, window, cx));
             }
-            steps = steps.child(row);
+            left = left.child(row);
         }
-        left = left.child(steps);
         let dual = matches!(self.stay_aligned.wizard.step, Step::Sitting | Step::Flat);
         let preview_height = if mobile { height * 0.3 } else { height };
         let mut views = div()

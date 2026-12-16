@@ -119,3 +119,19 @@ fn seven_steps_and_pose_dialogs_reuse_original_localized_instructions() {
         }
     }
 }
+
+#[test]
+fn step_scroll_waits_for_layout_and_tracks_the_new_target_in_both_directions() {
+    use slimevr_gpui::stay_aligned::StepScroll;
+    let start = std::time::Instant::now();
+    let at = |ms| start + std::time::Duration::from_millis(ms);
+    let mut scroll = StepScroll::new(start);
+    assert_eq!(scroll.sample(at(299), 40., 100.), None);
+    assert_eq!(scroll.sample(at(300), 50., 190.), Some((50., false)));
+    assert_eq!(scroll.sample(at(450), 50., 190.), Some((120., false)));
+    assert_eq!(scroll.sample(at(600), 120., 200.), Some((200., true)));
+    let mut back = StepScroll::new(at(600));
+    assert_eq!(back.sample(at(900), 200., 0.), Some((200., false)));
+    assert_eq!(back.sample(at(1050), 200., 0.), Some((100., false)));
+    assert_eq!(back.sample(at(1200), 100., 0.), Some((0., true)));
+}

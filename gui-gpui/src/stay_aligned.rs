@@ -241,6 +241,31 @@ impl Wizard {
     }
 }
 
+/// A single step transition, timed to match the web VerticalStepper.
+pub struct StepScroll {
+    ready: Instant,
+    start: Option<(Instant, f32)>,
+}
+impl StepScroll {
+    pub fn new(now: Instant) -> Self {
+        Self {
+            ready: now + Duration::from_millis(300),
+            start: None,
+        }
+    }
+
+    /// Returns the scroll distance and completion flag after layout settles.
+    pub fn sample(&mut self, now: Instant, current: f32, target: f32) -> Option<(f32, bool)> {
+        if now < self.ready {
+            return None;
+        }
+        let (at, from) = *self.start.get_or_insert((now, current));
+        let t = (now.saturating_duration_since(at).as_secs_f32() / 0.3).min(1.);
+        let progress = t * t * (3. - 2. * t);
+        Some((from + (target - from) * progress, t >= 1.))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

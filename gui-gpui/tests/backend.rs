@@ -196,6 +196,17 @@ fn six_udp_trackers_assignment_yaml_resets_and_pause_use_real_backend() {
                 })
         });
     }
+    wait(&client, |s| {
+        s.feed_received.is_some()
+            && s.feed.as_ref().is_some_and(|feed| {
+                feed.trackers
+                    .iter()
+                    .filter(|tracker| !tracker.computed)
+                    .all(|tracker| {
+                        tracker.raw_rotation.is_some() && tracker.reference_rotation.is_some()
+                    })
+            })
+    });
     let saved = std::fs::read_to_string(&config).unwrap();
     assert!(
         saved.contains("LEFT_UPPER_LEG"),

@@ -393,3 +393,5 @@ native-log-result-saved = 已保存
 native-log-result-error = 保存失败
 native-log-audio = 未检测到音频输出设备
 native-log-connection-refused = 服务端拒绝了连接请求
+native-stay-aligned-save-error = 请检查后端连接，并重试此步骤以确认配置。
+native-stay-aligned-retry = 重试此步骤

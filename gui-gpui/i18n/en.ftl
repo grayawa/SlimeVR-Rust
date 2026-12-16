@@ -393,3 +393,5 @@ native-log-result-saved = Saved
 native-log-result-error = Failed
 native-log-audio = No audio output device is available
 native-log-connection-refused = Connection refused
+native-stay-aligned-save-error = Configuration needs confirmation. Check the connection and retry.
+native-stay-aligned-retry = Retry this step

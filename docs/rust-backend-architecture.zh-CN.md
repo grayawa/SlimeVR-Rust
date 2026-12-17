@@ -95,7 +95,7 @@ GPUI、Tauri、浏览器和仪表盘面板共用 SolarXR / FlatBuffers。连接 
 ```sh
 cargo test --manifest-path server-rust/Cargo.toml --workspace --locked
 cargo clippy --manifest-path server-rust/Cargo.toml --workspace --all-targets --locked -- -D warnings
-cargo fmt --manifest-path server-rust/Cargo.toml -p slimevr-core -p slimevr-server -- --check
+cargo fmt --manifest-path server-rust/Cargo.toml -p slimevr-core -p slimevr-server -p slimevr-benchmark -- --check
 ```
 
 普通测试读取 golden fixtures；参考重建使用固定的 Java / Kotlin 源码与可控时钟。参考覆盖、物理单位容差和统计结果见 [核心验证](rust-core-validation.zh-CN.md)。UDP、共享快照和 CPU 竞争基准见 [性能验证](rust-udp-runtime-performance.zh-CN.md)。

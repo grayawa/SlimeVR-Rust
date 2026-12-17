@@ -1,9 +1,4 @@
 //! Offline comparison on the receiver journal and a motion with known ground truth.
-use crate::{
-    recording::{self, ReplayInput},
-    runtime::timing::Histogram,
-    solve,
-};
 use serde_json::{json, Value};
 use slimevr_core::{
     filtering::{FilterConfig, FilterType},
@@ -11,6 +6,11 @@ use slimevr_core::{
     pose::{PoseConfig, PoseEngine, PoseSnapshot, SceneInput, TrackerBinding},
     skeleton::{BodyPosition as B, HeadPose},
     Quaternion as Q, TrackerSample, Vector3 as V,
+};
+use slimevr_server::{
+    recording::{self, ReplayInput},
+    runtime::Histogram,
+    solve,
 };
 use std::{error::Error, io, path::Path, time::Instant};
 
@@ -49,8 +49,8 @@ struct Stats {
 impl Stats {
     fn new() -> Self {
         Self {
-            timing: Histogram::new(),
-            samples: Histogram::new(),
+            timing: Histogram::default(),
+            samples: Histogram::default(),
             last_reset: 0,
             ticks: 0,
             impact: Default::default(),

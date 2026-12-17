@@ -6,21 +6,27 @@
 
 在 **设置 → 追踪器设置 → 滤波** 选择 **混合型（实验性）**，从 20% 强度开始试用。默认模式为预测型。混合型采用 SlimeVR-Rust 的单滑杆旋转算法，设计参考 [SlimeVR v22 RC6 的滤波处理器](https://github.com/SlimeVR/SlimeVR-Server/blob/v22.0.0-rc.6/server/core/src/main/java/dev/slimevr/skeleton/inputprocessors/filtering.kt)。上游使用独立的平滑和预测参数，并处理加速度与位置。
 
-在 Windows 便携包目录打开 PowerShell，运行内置的六点合成动作。每次运行依次比较原始、平滑、预测、混合四种模式。输出为一条 JSON 记录。
+### 开发者基准测试
+
+`slimevr-benchmark` 是开发专用的工作区成员，按包名显式构建。默认构建包含 `slimevr-core` 和 `slimevr-server`。发行包提供实时服务、录制、回放、协议解码和离线解算。
+
+[Filter Benchmark 工作流](../.github/workflows/benchmark.yml) 在算法、基准工具和相关回放代码变更时自动运行，也支持手动触发。工作流用 Release 构建比较四种模式，在任务摘要展示结果并上传 `filter-report.json`。
+
+本地开发时，在源码仓库的 `server-rust` 目录运行六点合成动作。每次运行依次比较原始、平滑、预测、混合四种模式，输出一条 JSON 记录。
 
 ```powershell
-.\slimevr-server.exe benchmark --amount 0.2 | Set-Content -Encoding utf8 synthetic.json
+cargo run --locked --release -p slimevr-benchmark -- --amount 0.2 | Set-Content -Encoding utf8 synthetic.json
 ```
 
 ### 录制一次，重复比较
 
-先在桌面端完成追踪器分配并保存，随后退出桌面端和占用追踪器端口的服务。以下命令使用配置副本启动后端，录制 60 秒，按当前设备许可列表接收输入。录制时可依次尝试站立、快速转身、急停和单脚抬腿。每次录制使用新的文件名。
+先在桌面端完成追踪器分配并保存，随后退出桌面端和占用追踪器端口的服务。在 `server-rust` 目录使用配置副本启动后端，录制 60 秒，按当前设备许可列表接收输入。录制时可依次尝试站立、快速转身、急停和单脚抬腿。每次录制使用新的文件名。
 
 ```powershell
 Copy-Item "$env:APPDATA\dev.slimevr.SlimeVR\vrconfig.yml" .\bench-config.yml
-.\slimevr-server.exe listen --api-bind 127.0.0.1:21110 --config .\bench-config.yml --record .\motion.jsonl --run-for 60
-.\slimevr-server.exe benchmark .\motion.jsonl --amount 0.2 | Set-Content -Encoding utf8 motion-20.json
-.\slimevr-server.exe benchmark .\motion.jsonl --amount 0.5 | Set-Content -Encoding utf8 motion-50.json
+cargo run --locked --release -p slimevr-server --bin slimevr-server -- listen --api-bind 127.0.0.1:21110 --config .\bench-config.yml --record .\motion.jsonl --run-for 60
+cargo run --locked --release -p slimevr-benchmark -- .\motion.jsonl --amount 0.2 | Set-Content -Encoding utf8 motion-20.json
+cargo run --locked --release -p slimevr-benchmark -- .\motion.jsonl --amount 0.5 | Set-Content -Encoding utf8 motion-50.json
 ```
 
 `motion.jsonl` 是接收器回放文件，含原始数据包、设备地址、配置、操作和解算时刻。分享前请检查个人信息。日常的 `gui-gpui.log` 适用于运行诊断。回放时按录制顺序验证接收器应答，四个解算器共用输入与时间轴。每次配置变更都保留本次比较的模式和强度。旧录制可用 `--config` 提供初始绑定，内嵌配置优先。

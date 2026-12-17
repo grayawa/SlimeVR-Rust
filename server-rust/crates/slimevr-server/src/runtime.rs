@@ -1,7 +1,7 @@
 mod budget;
 mod ingress;
 mod replies;
-pub(crate) mod timing;
+mod timing;
 use crate::{
     api::{self, FrontendConfig, Service},
     log_level::LogLevel,
@@ -19,6 +19,7 @@ use std::{
     sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };
+pub use timing::{Histogram, Percentiles};
 use tokio::{
     net::UdpSocket,
     time::{interval, MissedTickBehavior},

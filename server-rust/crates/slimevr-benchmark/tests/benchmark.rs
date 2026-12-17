@@ -1,3 +1,4 @@
+use slimevr_benchmark::compare;
 use slimevr_core::{
     filtering::FilterType,
     pose::{PoseConfig, SceneInput, TrackerBinding},
@@ -5,7 +6,6 @@ use slimevr_core::{
     Quaternion, TrackerSample,
 };
 use slimevr_server::{
-    benchmark::compare,
     config,
     recording::{Record, Recorder},
 };

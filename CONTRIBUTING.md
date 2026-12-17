@@ -36,7 +36,7 @@ Backend communication tests use `server-rust/target/debug/slimevr-server`; build
 
 `pnpm gui` starts the Tauri development window with the Rust backend. Use `pnpm tauri:rust:build` for a complete desktop build, or `pnpm web` for browser development with a separately running backend.
 
-Run `cargo fmt` inside each Rust workspace directory. From the repository root, format the backend with `cargo fmt --manifest-path server-rust/Cargo.toml -p slimevr-core -p slimevr-server`. React uses ESLint and Prettier. Keep behavior changes covered by relevant tests; real SteamVR / tracker validation is documented separately.
+Run `cargo fmt` inside each Rust workspace directory. From the repository root, format the backend with `cargo fmt --manifest-path server-rust/Cargo.toml -p slimevr-core -p slimevr-server -p slimevr-benchmark`. React uses ESLint and Prettier. Keep behavior changes covered by relevant tests; real SteamVR / tracker validation is documented separately.
 
 ## Documentation and comments
 

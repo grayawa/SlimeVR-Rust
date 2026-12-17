@@ -1,0 +1,64 @@
+name: Filter Benchmark
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/benchmark.yml'
+      - 'server-rust/Cargo.*'
+      - 'server-rust/crates/slimevr-benchmark/**'
+      - 'server-rust/crates/slimevr-core/**'
+      - 'server-rust/crates/slimevr-server/src/recording.rs'
+      - 'server-rust/crates/slimevr-server/src/runtime/timing.rs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/benchmark.yml'
+      - 'server-rust/Cargo.*'
+      - 'server-rust/crates/slimevr-benchmark/**'
+      - 'server-rust/crates/slimevr-core/**'
+      - 'server-rust/crates/slimevr-server/src/recording.rs'
+      - 'server-rust/crates/slimevr-server/src/runtime/timing.rs'
+permissions:
+  contents: read
+concurrency:
+  group: filter-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server-rust -> target
+          key: filter-benchmark
+      - name: Compare four filters at 20% strength
+        working-directory: server-rust
+        run: cargo run --locked --release -p slimevr-benchmark -- --amount 0.2 > filter-report.json
+      - name: Summarize motion and solve time
+        working-directory: server-rust
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("filter-report.json").read_text())
+          print(f"### {data['source']} · {data['amount']:.0%} strength")
+          print("| Mode | Static RMS (°) | Crossing lag (ms) | Overshoot (°) | Loss recovery (ms) | Stall recovery (ms) | Solve p99 (ms) |")
+          print("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+          for run in data["runs"]:
+              m = run["motion"]
+              print(f"| {run['mode']} | {m['static_rms_deg']:.4f} | {m['crossing_lag_ms']} | "
+                    f"{m['overshoot_deg']:.3f} | {m['loss']['recovery_ms']} | "
+                    f"{m['stall']['recovery_ms']} | {run['solve_ms']['p99']:.3f} |")
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: filter-report
+          path: server-rust/filter-report.json
+          if-no-files-found: error
+          retention-days: 30

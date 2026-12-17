@@ -597,7 +597,10 @@ pub fn decode_verified(bundle: sx::MessageBundle) -> Result<Vec<Update>, String>
                     }
                 }
                 if let Some(filter) = settings.filtering() {
-                    s.filter = filter.type_().variant_name().map(str::to_owned);
+                    s.filter = crate::rpc_generated::enum_choices("FilteringType")
+                        .iter()
+                        .find(|(_, v)| *v == u64::from(filter.type_().0))
+                        .map(|(name, _)| name.to_string());
                     s.filter_amount = Some(filter.amount());
                 }
                 updates.push(Update::Settings(s));

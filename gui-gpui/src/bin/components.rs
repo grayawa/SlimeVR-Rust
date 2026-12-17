@@ -70,7 +70,10 @@ impl Render for Preview {
             .gap_3()
             .when(wide, |d| d.flex_row())
             .when(!wide, |d| d.flex_col());
-        for (index, key) in ["none", "smoothing", "prediction"].into_iter().enumerate() {
+        for (index, key) in ["none", "smoothing", "prediction", "hybrid"]
+            .into_iter()
+            .enumerate()
+        {
             let button = ChoiceCard::new(
                 format!("preview-choice-{key}"),
                 self.l10n.text(&format!(

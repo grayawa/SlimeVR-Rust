@@ -74,6 +74,8 @@ CPU 密集场景的排查结合 `runtime_timing` 的 jitter / stall、`device_co
 
 普通 FK 使用其固定调用链。`usePosition` / `correctConstraints` 作为兼容配置保存，通用 IK 和 tracker 约束反馈的执行范围以 [算法 README](../server-rust/README.core.zh-CN.md) 为准。
 
+实验性混合滤波使用连续旋转样本的处理时间差估计角速度，在 30–150°/s 区间从静止平滑过渡到快速预测。预测时长上限为 30 ms，提前旋转上限为 12°，超过一个采样周期后逐步撤回预测。同毫秒样本或超过 50 ms 的间隔会重新建立速度估计。详见 [滤波基准](rust-core-validation.zh-CN.md#混合滤波与离线基准)。
+
 Full / Yaw / Mounting reset 的左右乘、过渡、延迟和滤波初始化按参考行为执行。设备会话与校准恢复见上文的 UDP 会话契约。
 
 AutoBone 使用校准后的未滤波输入和跨帧训练骨架，按录制配置保留约束并绕过 LegTweaks。结果包含累计训练误差、最终骨长的重新评估误差和接受状态。应用和导出要求结果通过接受阈值。见 [校准与训练契约](rust-calibration-autobone.zh-CN.md)。
@@ -93,7 +95,7 @@ GPUI、Tauri、浏览器和仪表盘面板共用 SolarXR / FlatBuffers。连接 
 ```sh
 cargo test --manifest-path server-rust/Cargo.toml --workspace --locked
 cargo clippy --manifest-path server-rust/Cargo.toml --workspace --all-targets --locked -- -D warnings
-cargo fmt --manifest-path server-rust/Cargo.toml -p slimevr-core -p slimevr-server -- --check
+cargo fmt --manifest-path server-rust/Cargo.toml -p slimevr-core -p slimevr-server -p slimevr-benchmark -- --check
 ```
 
 普通测试读取 golden fixtures；参考重建使用固定的 Java / Kotlin 源码与可控时钟。参考覆盖、物理单位容差和统计结果见 [核心验证](rust-core-validation.zh-CN.md)。UDP、共享快照和 CPU 竞争基准见 [性能验证](rust-udp-runtime-performance.zh-CN.md)。

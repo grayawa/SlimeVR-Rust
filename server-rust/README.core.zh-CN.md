@@ -114,7 +114,7 @@ scene 逐行 JSON，可使用：
 ## 验证与边界
 
 ```sh
-cargo fmt --package slimevr-core --package slimevr-server -- --check
+cargo fmt --package slimevr-core --package slimevr-server --package slimevr-benchmark -- --check
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```

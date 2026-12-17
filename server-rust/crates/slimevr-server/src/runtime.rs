@@ -19,6 +19,7 @@ use std::{
     sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };
+pub use timing::{Histogram, Percentiles};
 use tokio::{
     net::UdpSocket,
     time::{interval, MissedTickBehavior},

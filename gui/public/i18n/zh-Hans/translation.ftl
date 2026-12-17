@@ -546,7 +546,7 @@ settings-general-tracker_mechanics-filtering = 滤波
 # This also cares about multilines
 settings-general-tracker_mechanics-filtering-description =
     选择追踪器的滤波类型。
-    预测型将会对你的运动加以预测，而平滑型将会让你的运动更加平滑。
+    平滑型减轻抖动，预测型补偿延迟，混合型根据转动速度调整两者的强度。
 settings-general-tracker_mechanics-filtering-type = 滤波类型
 settings-general-tracker_mechanics-filtering-type-none = 无滤波
 settings-general-tracker_mechanics-filtering-type-none-description = 使用原始数据，不进行滤波。
@@ -554,6 +554,8 @@ settings-general-tracker_mechanics-filtering-type-smoothing = 平滑型
 settings-general-tracker_mechanics-filtering-type-smoothing-description = 让运动更加平滑，但会增加一些延迟。
 settings-general-tracker_mechanics-filtering-type-prediction = 预测型
 settings-general-tracker_mechanics-filtering-type-prediction-description = 减少延迟并使移动更敏捷，但可能会增加一些抖动。
+settings-general-tracker_mechanics-filtering-type-hybrid = 混合型（实验性）
+settings-general-tracker_mechanics-filtering-type-hybrid-description = 平滑细微抖动，预测快速转动。姿态更新变慢时逐渐减弱预测。
 settings-general-tracker_mechanics-filtering-amount = 滤波强度
 settings-general-tracker_mechanics-yaw-reset-smooth-time = 重置航向轴平滑过渡时长（0s时关闭平滑瞬移到位）
 settings-general-tracker_mechanics-drift_compensation = 漂移补偿

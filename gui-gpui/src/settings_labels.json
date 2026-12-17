@@ -112,6 +112,10 @@
     "label": "settings-general-tracker_mechanics-filtering-type-prediction"
   },
   {
+    "path": "filtering.type",
+    "label": "settings-general-tracker_mechanics-filtering-type-hybrid"
+  },
+  {
     "path": "filtering.amount",
     "label": "settings-general-tracker_mechanics-filtering-amount"
   },

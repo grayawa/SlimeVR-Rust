@@ -219,6 +219,16 @@
             "field_type": "FilteringType",
             "value": "FilteringType.PREDICTION.toString()",
             "description": "settings-general-tracker_mechanics-filtering-type-prediction-description"
+          },
+          {
+            "kind": "control",
+            "widget": "Radio",
+            "name": "filtering.type",
+            "label": "settings-general-tracker_mechanics-filtering-type-hybrid",
+            "path": "/filtering/type",
+            "field_type": "FilteringType",
+            "value": "3",
+            "description": "settings-general-tracker_mechanics-filtering-type-hybrid-description"
           }
         ]
       },

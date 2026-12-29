@@ -79,6 +79,14 @@ impl Default for PoseConfig {
     }
 }
 impl PoseConfig {
+    fn remember_mounting(&mut self, s: &TrackerState) {
+        self.saved_mounting_resets
+            .insert(s.binding.body, s.calibration.mount_rot_fix);
+        self.tracker_mounting_resets.insert(
+            format!("{}/{}", s.binding.device_key, s.binding.sensor_id),
+            s.calibration.mount_rot_fix,
+        );
+    }
     fn mounting_reset(&self, binding: &TrackerBinding) -> Option<&Q> {
         self.tracker_mounting_resets
             .get(&format!("{}/{}", binding.device_key, binding.sensor_id))
@@ -269,7 +277,11 @@ impl TrackerState {
     }
 }
 
+mod walking;
+pub use walking::{WalkAction, WalkStatus};
 pub struct PoseEngine {
+    walk: walking::Walk,
+    head_at: u64,
     config: PoseConfig,
     config_revision: u64,
     trackers: BTreeMap<(String, u8), TrackerState>,
@@ -371,6 +383,8 @@ impl PoseEngine {
             trackers,
             capabilities: BTreeMap::new(),
             head: None,
+            head_at: 0,
+            walk: Default::default(),
             hmd_calibration: Default::default(),
             skeleton,
             velocities: BTreeMap::new(),
@@ -646,6 +660,7 @@ impl PoseEngine {
         if self.head.is_some_and(|h| h.position.is_some()) != head.position.is_some() {
             self.velocities.clear();
         }
+        self.head_at = at;
         self.head = Some(head);
         Ok(())
     }
@@ -839,13 +854,7 @@ impl PoseEngine {
                 }
                 s.filter.reset(s.adjusted(raw.value), reference);
                 if self.config.save_mounting_reset && matches!(kind, ResetKind::Mounting) {
-                    self.config
-                        .saved_mounting_resets
-                        .insert(s.binding.body, s.calibration.mount_rot_fix);
-                    self.config.tracker_mounting_resets.insert(
-                        format!("{}/{}", s.binding.device_key, s.binding.sensor_id),
-                        s.calibration.mount_rot_fix,
-                    );
+                    self.config.remember_mounting(s);
                 }
             }
         }
@@ -1229,6 +1238,7 @@ impl PoseEngine {
             measured_height: self.height_calibration.height,
             flex_rotations: self.flex_rotations.clone(),
         });
+        self.update_walk(at, dt);
         Ok(&self.last_snapshot)
     }
     /// Revision for exported configuration; advances on configuration-affecting updates.
@@ -1241,12 +1251,7 @@ impl PoseEngine {
         if c.save_mounting_reset {
             for s in self.trackers.values() {
                 if s.calibration.mounting_reset_done {
-                    c.saved_mounting_resets
-                        .insert(s.binding.body, s.calibration.mount_rot_fix);
-                    c.tracker_mounting_resets.insert(
-                        format!("{}/{}", s.binding.device_key, s.binding.sensor_id),
-                        s.calibration.mount_rot_fix,
-                    );
+                    c.remember_mounting(s);
                 }
             }
         }
@@ -1461,6 +1466,10 @@ impl PoseEngine {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SceneInput {
+    StepMounting {
+        at_ms: u64,
+        action: WalkAction,
+    },
     ClearMounting {
         at_ms: u64,
     },
@@ -1528,6 +1537,11 @@ pub enum SceneInput {
 impl PoseEngine {
     pub fn scene_input(&mut self, input: SceneInput) -> Result<bool, String> {
         match input {
+            SceneInput::StepMounting { at_ms, action } => {
+                self.advance(at_ms)?;
+                self.walk_command(at_ms, action);
+                Ok(false)
+            }
             SceneInput::ClearMounting { at_ms } => {
                 self.clear_mounting(at_ms)?;
                 Ok(false)

@@ -12,6 +12,9 @@ impl SlimeView {
             || self.in_onboarding() && self.onboarding.step == Step::Assignment
     }
     pub(super) fn onboarding_to(&mut self, step: Step, cx: &mut Context<Self>) {
+        if self.onboarding.step == Step::Mounting && step != Step::Mounting {
+            self.leave_walk();
+        }
         if self.onboarding.step == Step::Connect && step != Step::Connect {
             self.onboarding_stop_wifi();
         }

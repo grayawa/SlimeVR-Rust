@@ -1701,3 +1701,20 @@ bvh-saved-title = BVH recording saved
 bvh-saved-description = Saved { $frames } frames to this file on the computer running the server:
 
 rust-development-preview = Independent Development Preview
+
+onboarding-choose_mounting-step_mounting = Step mounting
+onboarding-choose_mounting-step_mounting-description = Walk a few steps with your headset on to estimate mounting angles from headset and tracker movement. Experimental.
+walk-guide = Clear a straight path of 1 to 2 meters inside your play area. Wear your headset and trackers, face forward and relax your arms. Keep facing forward as you walk and stand still at the end.
+walk-prepare = Stand at the starting point in the standard reset pose and perform a full reset.
+walk-idle = Select Start when ready. Wait for the cue to walk.
+walk-start = Start step mounting
+walk-waiting = Walk straight ahead now. Stop inside your play area and stand still.
+walk-recording = Recording. Stand still at the end of your walk until the result appears.
+walk-ready = Measurement complete. Apply the angles within one minute or go back to discard them.
+walk-apply = Apply calibration
+walk-done = Calibration applied. Lift a leg to check tracking.
+walk-timeout = Time expired. Return to the start and try again. Stand still at the end.
+walk-head = Check headset position tracking in SteamVR and try again.
+walk-sensors = Resume tracking and check that assigned trackers are online and sending rotation and acceleration.
+walk-reset = Go back and perform a full reset.
+walk-distance = The walk was too short or the distances differed too much. Try walking straight for 1 to 2 meters and stand still.

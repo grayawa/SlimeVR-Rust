@@ -325,6 +325,9 @@ impl SlimeView {
         cx.notify();
     }
     fn go(&mut self, page: Page, cx: &mut Context<Self>) {
+        if self.navigation.page != page {
+            self.leave_walk();
+        }
         slimevr_gpui::logging::write(
             slimevr_gpui::log_level::LogLevel::Debug,
             "navigation",

@@ -104,7 +104,10 @@ impl SlimeView {
                         if (self.navigation.page == Page::Mounting
                             || self.in_onboarding()
                                 && self.onboarding.step == slimevr_gpui::onboarding::Step::Mounting)
-                            && self.form_value("mounting-method", "choose") == "automatic"
+                            && matches!(
+                                self.form_value("mounting-method", "choose").as_str(),
+                                "automatic" | "step"
+                            )
                         {
                             self.form_values
                                 .insert("mounting-step".into(), next.to_string());

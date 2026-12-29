@@ -90,6 +90,10 @@ impl Service {
     }
     pub fn after_tick(&mut self, engine: &PoseEngine, receiver: &Receiver, at: u64) {
         self.sync_pose_config(engine);
+        if self.last_walk != engine.walk_status() {
+            self.last_walk = engine.walk_status();
+            let _ = self.events.send(Self::walk_notice(engine));
+        }
         self.update_tap_setup(receiver, at);
         if at >= self.next_diagnostics {
             self.next_diagnostics = at.saturating_add(1000);

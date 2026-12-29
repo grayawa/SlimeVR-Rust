@@ -34,7 +34,7 @@ impl Quaternion {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct Vector3 {
     pub x: f32,
     pub y: f32,

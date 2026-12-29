@@ -20,7 +20,7 @@ API 按配置、传输连接、应用状态和领域请求组织模块。`api/mo
 | `service/devices.rs`           | 串口、配网、固件更新和设备控制的事件协调                             |
 | `service/recording.rs`         | AutoBone 保存 / 处理结果和 BVH 录制生命周期                          |
 | `service/tick.rs`              | 解算后的检查清单、敲击分配、设备 ID、配置保存和录制采样              |
-| `service/legacy.rs`            | 原版 JSON WebSocket 的 `config` / `pos` / `action` 与姿态注入        |
+| `service/legacy.rs`            | JSON WebSocket 的配置、姿态注入、重置与步行校准        |
 | `service/rpc/mod.rs`           | SolarXR 校验、请求日志、批次限制、串口占用保护、按功能分发和错误返回 |
 | `service/rpc/configuration.rs` | 软件与算法设置、身体比例和快捷键请求                                 |
 | `service/rpc/trackers.rs`      | 设备批准 / 删除、追踪器分配和磁力计请求                              |
@@ -30,6 +30,12 @@ API 按配置、传输连接、应用状态和领域请求组织模块。`api/mo
 | `service/rpc/system.rs`        | 心跳、驱动启用、检查清单、状态、VRChat、overlay 和服务端信息         |
 
 既有 `protocol.rs` 编码、`settings.rs` 转换、`device_control.rs` 控制器、`diagnostics.rs` 检查清单、`status.rs` 状态系统、`vrchat.rs` 平台配置和 `pubsub.rs` 主题注册表继续负责各自的功能。
+
+## 步行校准
+
+GPUI 与 Tauri 通过现有 WebSocket 发送 JSON 文本帧 `{"type":"step_mounting","action":"start"}`。操作包括开始采样 `start`、放弃结果 `cancel` 和应用结果 `apply`。服务端向请求方返回 `step_mounting_status`，并在解算状态变化时广播同类消息。服务端共享一次测量，所有连接都能看到状态变化。
+
+`status` 依次为待机 `idle`、等待起步 `waiting`、采集中 `recording`、待确认 `ready` 和已应用 `done`。仅 `ready` 状态接受应用操作。失败状态包括 `head`（头显定位）、`sensors`（传感器或采集条件变化）、`reset`（需要完整重置）、`timeout`（超时）和 `distance`（位移检查失败）。参见[步行校准](rust-calibration-autobone.zh-CN.md#步行校准实验性)。
 
 ## Tick 延迟统计
 

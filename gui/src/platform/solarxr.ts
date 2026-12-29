@@ -26,6 +26,7 @@ export function decodeBackendNotice(
   text: string
 ):
   | { type: 'backend_info'; info: BackendInfo }
+  | { type: 'step_mounting_status'; status: string }
   | { type: 'backend_error'; message: string }
   | { type: 'backend_file_saved'; kind: 'bvh' | 'autobone'; file: SavedBVH }
   | null {
@@ -33,6 +34,9 @@ export function decodeBackendNotice(
     const data: unknown = JSON.parse(text);
     if (!data || typeof data !== 'object') return null;
     const record = data as Record<string, unknown>;
+    if (record.type === 'step_mounting_status' && typeof record.status === 'string') {
+      return { type: 'step_mounting_status', status: record.status };
+    }
     if (record.type === 'backend_error' && typeof record.message === 'string') {
       return { type: 'backend_error', message: record.message };
     }

@@ -840,3 +840,66 @@ fn external_sources_clear_positions_on_rotation_only_timeout_and_clear_mounting_
     assert!(!p.mounting_completed);
     assert!(!p.feet_mounting_completed);
 }
+
+#[test]
+fn hybrid_limits_lead_and_reseeds_after_a_gap_or_duplicate_timestamp() {
+    let mut c = config();
+    c.filter = FilterConfig {
+        mode: FilterType::Hybrid,
+        amount: 1.,
+    };
+    let mut engine = PoseEngine::new(c).unwrap();
+    let q = Q::rotation_y(0.3);
+    engine.sample(&sample(0, Q::IDENTITY, 1)).unwrap();
+    engine.tick(0).unwrap();
+    engine.sample(&sample(8, -q, 1)).unwrap();
+    let lead = engine.tick(8).unwrap().trackers[0]
+        .filter_impact_radians
+        .to_degrees();
+    assert!(lead > 0. && lead <= 12.01);
+    for at in (12..=100).step_by(4) {
+        let pose = &engine.tick(at).unwrap().trackers[0];
+        assert!(pose.filtered.unwrap().is_rotation());
+        assert!(pose.filter_impact_radians.to_degrees() <= 12.01);
+    }
+    assert!(
+        engine.snapshot().trackers[0]
+            .filtered
+            .unwrap()
+            .angle_to_r(q)
+            < 1e-5
+    );
+    for yaw in [-0.8_f32, 1.4] {
+        let new = Q::rotation_y(yaw);
+        engine.sample(&sample(120, new, 1)).unwrap();
+        assert!(
+            engine.tick(120).unwrap().trackers[0]
+                .filtered
+                .unwrap()
+                .angle_to_r(new)
+                < 1e-5
+        );
+    }
+}
+
+#[test]
+fn hybrid_reset_clears_motion_and_keeps_quaternion_sign_equivalence() {
+    use slimevr_core::filtering::QuaternionFilter;
+    let mut f = QuaternionFilter::new(
+        FilterConfig {
+            mode: FilterType::Hybrid,
+            amount: 0.5,
+        },
+        Q::IDENTITY,
+    );
+    f.update(0.01);
+    f.add(Q::rotation_y(0.08));
+    f.update(0.004);
+    let rest = Q::rotation_x(0.7);
+    f.reset(rest, rest);
+    for _ in 0..20 {
+        f.update(0.008);
+        f.add(-rest);
+        assert!(f.output().angle_to_r(rest) < 1e-5);
+    }
+}

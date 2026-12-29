@@ -532,7 +532,7 @@ settings-general-tracker_mechanics-filtering = Filtering
 # This also cares about multilines
 settings-general-tracker_mechanics-filtering-description =
     Choose the filtering type for your trackers.
-    Prediction predicts movement while smoothing smooths movement.
+    Smoothing reduces jitter. Prediction compensates for latency. Hybrid adjusts both based on rotation speed.
 settings-general-tracker_mechanics-filtering-type = Filtering type
 settings-general-tracker_mechanics-filtering-type-none = No filtering
 settings-general-tracker_mechanics-filtering-type-none-description = Use rotations as is. Will not do any filtering.
@@ -540,6 +540,8 @@ settings-general-tracker_mechanics-filtering-type-smoothing = Smoothing
 settings-general-tracker_mechanics-filtering-type-smoothing-description = Smooths movements but adds some latency.
 settings-general-tracker_mechanics-filtering-type-prediction = Prediction
 settings-general-tracker_mechanics-filtering-type-prediction-description = Reduces latency and makes movements more snappy, but may increase jitter.
+settings-general-tracker_mechanics-filtering-type-hybrid = Hybrid (experimental)
+settings-general-tracker_mechanics-filtering-type-hybrid-description = Smooths small movements and predicts fast turns. Prediction fades when updates slow down.
 settings-general-tracker_mechanics-filtering-amount = Amount
 settings-general-tracker_mechanics-yaw-reset-smooth-time = Yaw reset smooth time (0s disables smoothing)
 settings-general-tracker_mechanics-drift_compensation = Drift compensation

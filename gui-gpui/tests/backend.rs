@@ -240,6 +240,7 @@ fn six_udp_trackers_assignment_yaml_resets_and_pause_use_real_backend() {
 
     // All settings use the same upstream builders, original YAML and readback.
     let mut filter = client.snapshot().rpc["SettingsResponse"].value["filtering"].clone();
+    filter["type"] = serde_json::json!(3);
     filter["amount"] = serde_json::json!(0.65);
     client
         .batch(vec![
@@ -252,7 +253,8 @@ fn six_udp_trackers_assignment_yaml_resets_and_pause_use_real_backend() {
         .unwrap();
     wait(&client, |s| {
         s.rpc.get("SettingsResponse").is_some_and(|r| {
-            (r.value["filtering"]["amount"].as_f64().unwrap_or_default() - 0.65).abs() < 1e-5
+            r.value["filtering"]["type"] == 3
+                && (r.value["filtering"]["amount"].as_f64().unwrap_or_default() - 0.65).abs() < 1e-5
         })
     });
     let skeleton = client.snapshot().rpc["SkeletonConfigResponse"]

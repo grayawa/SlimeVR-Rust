@@ -37,7 +37,7 @@ Tauri 使用其原有 `AppPaths.server` 服务目录中的 `vrconfig.yml`。两�
 | `skeleton.offsets`                    | 21 类骨长和偏移                                                                    |
 | `skeleton.toggles` / `values`         | 已实现的扩展脊柱、骨盆、膝盖、手臂、关节约束、腿部修正、定位与七项比例参数         |
 | `skeleton.hmdHeight` / `floorHeight`  | 眼高，按原版两者之差换算                                                           |
-| `filters`                             | 无滤波、平滑、预测及强度                                                           |
+| `filters`                             | 无滤波、平滑、预测、实验性混合滤波及强度                                                           |
 | `resetsConfig`                        | 身体/手臂复位模式、HMD 俯仰、默认脚部安装复位、延迟、yaw 过渡和安装复位保存        |
 | `legTweaks`                           | 修正强度及始终使用地面裁剪                                                         |
 | `stayAlignedConfig`                   | 自动对齐与站立、坐姿、躺姿参考参数                                                 |
@@ -57,6 +57,8 @@ SteamVR 头显/控制器来源由驱动桥自动注册，共享设置取自 `bri
 Rust 所需的稳定设备 ID、非 MAC 场景绑定及部分算法元数据放在同一文件的 `rust` 扩展节点。原版标准字段仍为标准设置的来源。Java 可忽略未知扩展节点，但 Java 再次保存文件时可能移除该节点；往返保存后以文件实际保留的 `rust` 节点恢复独有状态。
 
 ## 版本、保存与旧配置迁移
+
+混合滤波使用 SlimeVR-Rust 扩展值 `filters.type: hybrid`，SolarXR `FilteringType` 的线协议值为 3。配套前后端共用此扩展。与旧版或上游服务共享配置时，先选择双方支持的预测、平滑或无滤波模式。
 
 当前采用原版配置版本 15。版本 1–14 按 `CurrentVRConfigConverter.java` 的转换规则迁移，包括 tracker 数组、历史骨长命名和拆分、旧滤波/复位字段、已知设备列表及 AutoBone 默认值。没有 `version` 的文件按原版默认版本 15 处理。未来版本、无效数据及违反核心校验的配置明确报错，加载成功并通过校验后才执行保存。
 

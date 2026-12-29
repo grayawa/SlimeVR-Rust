@@ -293,3 +293,28 @@ async fn run() -> Result<(), Box<dyn Error>> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn server_cli_keeps_recording_and_replay_separate_from_developer_tools() {
+        let command = Cli::command();
+        for name in [
+            "listen",
+            "replay",
+            "decode",
+            "solve",
+            "solve-recording",
+            "autobone",
+        ] {
+            assert!(command.find_subcommand(name).is_some(), "{name}");
+        }
+        assert!(command.find_subcommand("benchmark").is_none());
+        assert!(
+            Cli::try_parse_from(["slimevr-server", "listen", "--record", "motion.jsonl"]).is_ok()
+        );
+    }
+}

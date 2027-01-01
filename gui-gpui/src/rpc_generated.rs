@@ -173,8 +173,12 @@ fn encode_datatypes_DeviceIdTable<'a>(
         &sx::datatypes::DeviceIdTableArgs { id: id.as_ref() },
     ))
 }
-pub static ENUM_datatypes_FilteringType: &[(&str, u64)] =
-    &[("NONE", 0), ("SMOOTHING", 1), ("PREDICTION", 2)];
+pub static ENUM_datatypes_FilteringType: &[(&str, u64)] = &[
+    ("NONE", 0),
+    ("SMOOTHING", 1),
+    ("PREDICTION", 2),
+    ("HYBRID", 3),
+];
 fn decode_datatypes_StringTable(v: sx::datatypes::StringTable<'_>) -> Value {
     let mut o = serde_json::Map::new();
     o.insert("s".into(), v.s().map(|x| json!(x)).unwrap_or(Value::Null));

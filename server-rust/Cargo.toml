@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/slimevr-core", "crates/slimevr-server"]
+members = ["crates/slimevr-core", "crates/slimevr-server", "crates/slimevr-benchmark"]
+default-members = ["crates/slimevr-core", "crates/slimevr-server"]
 
 [workspace.package]
 version = "0.1.0"

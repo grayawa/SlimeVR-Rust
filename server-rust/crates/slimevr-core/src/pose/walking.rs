@@ -33,38 +33,96 @@ pub(super) struct Walk {
     revision: u64,
     origin: V,
     tracks: Vec<Track>,
+    moving: bool,
+    head_distance: Option<f32>,
 }
 
 struct Track {
     key: (String, u8),
     session: u64,
-    low: [V; 2],
-    input: [V; 2],
+    body: BodyPosition,
+    low: V,
+    rate: V,
+    residual: f32,
+    previous: V,
+    last_ms: u64,
+    duration: f32,
+    samples: u32,
+    max_gap_ms: u64,
+    distance: Option<f32>,
     velocity: V,
     offset: V,
     correction: Q,
 }
 
+impl Walk {
+    // Each acceleration observation uses the orientation available at its arrival.
+    pub(super) fn observe(&mut self, s: &TrackerState, sample: &TrackerSample, a: V) {
+        if !matches!(self.status, Waiting | Recording) {
+            return;
+        }
+        let Some(t) = self
+            .tracks
+            .iter_mut()
+            .find(|t| t.key.1 == sample.sensor_id && t.key.0 == sample.device_key)
+        else {
+            return;
+        };
+        let Some(raw) = &s.raw else {
+            return;
+        };
+        let now = sample
+            .socket_received_at_ms
+            .unwrap_or(sample.received_at_ms);
+        if now < t.last_ms {
+            return;
+        }
+        let gap = now - t.last_ms;
+        if gap > 200 || sample.received_at_ms.saturating_sub(now) > 200 {
+            self.status = Sensors;
+            return;
+        }
+        let a = world_accel(&s.calibration, raw.value.rotate(a));
+        if gap > 0 {
+            let dt = gap as f32 * 0.001;
+            t.detect(a, dt);
+            self.moving |= t.residual >= 0.4;
+            if self.status == Recording || self.moving {
+                t.integrate((t.previous + a) * 0.5, dt);
+                t.samples += 1;
+                t.max_gap_ms = t.max_gap_ms.max(gap);
+            }
+        }
+        t.previous = a;
+        t.last_ms = now;
+    }
+}
+
+fn world_accel(c: &Calibration, a: V) -> V {
+    (c.yaw_fix * c.mount_rot_fix.inv() * c.gyro_fix).rotate(a)
+}
+
 impl Track {
-    // Second-order Butterworth low pass with a 1.3 s time constant.
-    fn movement(&mut self, a: V, dt: f32) -> f32 {
-        let c = (dt / (1.3 * std::f32::consts::SQRT_2)).tan();
-        let k = std::f32::consts::SQRT_2 * c;
-        let y = ((a + self.input[0] * 2. + self.input[1]) * (c * c)
-            - self.low[0] * (2. * (c * c - 1.))
-            - self.low[1] * (1. - k + c * c))
-            / (1. + k + c * c);
-        self.low = [y, self.low[0]];
-        self.input = [a, self.input[0]];
-        (a - y).len()
+    // Exact response of a second-order Butterworth filter to a constant input
+    // over this sample interval. The rate state is scaled by tau = 1.3 seconds.
+    fn detect(&mut self, a: V, dt: f32) {
+        let h = dt / 1.3;
+        let (sin, cos) = h.sin_cos();
+        let decay = (-h).exp();
+        let error = self.low - a;
+        self.low = a + (error * (cos + sin) + self.rate * sin) * decay;
+        self.rate = (self.rate * (cos - sin) - error * (2. * sin)) * decay;
+        self.residual = (a - self.low).len();
     }
     fn integrate(&mut self, a: V, dt: f32) {
         self.offset = self.offset + (self.velocity + a * (dt * 0.5)) * dt;
         self.velocity = self.velocity + a * dt;
+        self.duration += dt;
     }
-    fn solve(&mut self, head: V, duration: f32) -> Result<(), WalkStatus> {
-        // The final velocity measures accumulated bias because the walk ends at rest.
-        let d = (self.offset - self.velocity * (duration * 0.5)).horizontal();
+    fn solve(&mut self, head: V) -> Result<(), WalkStatus> {
+        // At rest the final velocity measures the integrated acceleration bias.
+        let d = (self.offset - self.velocity * (self.duration * 0.5)).horizontal();
+        self.distance = Some(d.len());
         if !d.is_finite()
             || d.len() < 0.3
             || head.len() < 0.3
@@ -97,12 +155,44 @@ fn acceleration(p: &TrackerPose, at: u64) -> Result<V, WalkStatus> {
     if !c.full_reset_done {
         return Err(Reset);
     }
-    Ok((c.yaw_fix * c.mount_rot_fix.inv() * c.gyro_fix).rotate(a.value))
+    Ok(world_accel(c, a.value))
+}
+
+#[derive(Serialize)]
+pub struct WalkMeasurement {
+    body: BodyPosition,
+    sensor_id: u8,
+    samples: u32,
+    max_gap_ms: u64,
+    distance_m: Option<f32>,
+    error_m: Option<f32>,
 }
 
 impl PoseEngine {
     pub fn walk_status(&self) -> WalkStatus {
         self.walk.status
+    }
+    pub fn walk_head_distance(&self) -> Option<f32> {
+        self.walk.head_distance
+    }
+    /// Per-sensor measurements for calibration status events.
+    pub fn walk_measurements(&self) -> impl Iterator<Item = (&str, WalkMeasurement)> {
+        self.walk.tracks.iter().map(|t| {
+            (
+                t.key.0.as_str(),
+                WalkMeasurement {
+                    body: t.body,
+                    sensor_id: t.key.1,
+                    samples: t.samples,
+                    max_gap_ms: t.max_gap_ms,
+                    distance_m: t.distance,
+                    error_m: t
+                        .distance
+                        .zip(self.walk.head_distance)
+                        .map(|(a, b)| (a - b).abs()),
+                },
+            )
+        })
     }
     fn walk_head(&self, at: u64) -> Result<V, WalkStatus> {
         if self.head.is_some() && at.saturating_sub(self.head_at) > 200 {
@@ -125,11 +215,30 @@ impl PoseEngine {
         let mut tracks = Vec::new();
         for p in self.snapshot().trackers.iter().filter(|p| eligible(p)) {
             let a = acceleration(p, at)?;
+            let key = (p.device_key.clone(), p.sensor_id);
+            let last_ms = self
+                .trackers
+                .get(&key)
+                .ok_or(Sensors)?
+                .acceleration_socket_ms
+                .or_else(|| p.acceleration_world.as_ref().map(|a| a.received_at_ms))
+                .ok_or(Sensors)?;
+            if at.saturating_sub(last_ms) > 200 {
+                return Err(Sensors);
+            }
             tracks.push(Track {
-                key: (p.device_key.clone(), p.sensor_id),
+                key,
                 session: p.session,
-                low: [a; 2],
-                input: [a; 2],
+                body: p.body,
+                low: a,
+                rate: V::ZERO,
+                residual: 0.,
+                previous: a,
+                last_ms,
+                duration: 0.,
+                samples: 0,
+                max_gap_ms: 0,
+                distance: None,
                 velocity: V::ZERO,
                 offset: V::ZERO,
                 correction: Q::IDENTITY,
@@ -144,6 +253,8 @@ impl PoseEngine {
             revision: self.config_revision,
             origin,
             tracks,
+            moving: false,
+            head_distance: None,
         })
     }
     pub(super) fn update_walk(&mut self, at: u64, dt: f32) {
@@ -173,27 +284,29 @@ impl PoseEngine {
             if t.key.0 != p.device_key || t.key.1 != p.sensor_id || t.session != p.session {
                 return Err(Sensors);
             }
-            let a = acceleration(p, at)?;
-            if dt > 0. && w.status != Ready {
-                movement = movement.max(t.movement(a, dt));
-                if w.status == Recording {
-                    t.integrate(a, dt);
-                }
+            acceleration(p, at)?;
+            if w.status != Ready && at.saturating_sub(t.last_ms) > 200 {
+                return Err(Sensors);
             }
+            movement = movement.max(t.residual);
         }
         if poses.next().is_some() {
             return Err(Sensors);
         }
         match w.status {
-            Waiting if movement >= 0.4 => {
+            Waiting if w.moving => {
                 w.start = at;
                 w.origin = head;
                 Ok(Recording)
             }
             Recording if elapsed >= 3000 && movement < 0.3 && dt > 0. => {
+                let offset = (head - w.origin).horizontal();
+                w.head_distance = Some(offset.len());
+                let mut result = Ok(());
                 for t in &mut w.tracks {
-                    t.solve((head - w.origin).horizontal(), elapsed as f32 / 1000.)?;
+                    result = result.and(t.solve(offset));
                 }
+                result?;
                 w.start = at;
                 Ok(Ready)
             }

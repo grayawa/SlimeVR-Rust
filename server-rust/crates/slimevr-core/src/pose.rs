@@ -215,6 +215,7 @@ struct TrackerState {
     raw: Option<Timed<Q>>,
     socket_received_at_ms: Option<u64>,
     acceleration: Option<Timed<V>>,
+    acceleration_socket_ms: Option<u64>,
     position: Option<V>,
     calibration: Calibration,
     filter: QuaternionFilter,
@@ -230,6 +231,7 @@ impl TrackerState {
             raw: None,
             socket_received_at_ms: None,
             acceleration: None,
+            acceleration_socket_ms: None,
             position: None,
             calibration,
             filter: QuaternionFilter::new(config, Q::IDENTITY),
@@ -645,6 +647,8 @@ impl PoseEngine {
             }
         }
         if let Some(a) = sample.server_acceleration {
+            self.walk.observe(s, sample, a);
+            s.acceleration_socket_ms = sample.socket_received_at_ms;
             s.acceleration = Some(Timed {
                 value: a,
                 received_at_ms: sample.received_at_ms,

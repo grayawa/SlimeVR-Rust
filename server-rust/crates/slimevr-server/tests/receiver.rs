@@ -474,8 +474,8 @@ fn normal_and_compact_bundles_support_two_sensors_without_cross_updates() {
             .unwrap()
             .value,
         Vector3 {
-            x: 1.0,
-            y: -2.0,
+            x: -1.0,
+            y: 2.0,
             z: 3.0
         }
     );
@@ -489,8 +489,12 @@ fn normal_and_compact_bundles_support_two_sensors_without_cross_updates() {
 }
 
 #[test]
-fn protocol_22_acceleration_and_axes_adaptation_do_not_double_mount() {
-    for version in [21, 22] {
+fn udp_acceleration_axes_follow_the_handshake_for_separate_and_packed_samples() {
+    for (version, expected) in [
+        (21, Vector3::new(2., -1., 3.)),
+        (22, Vector3::new(-1., -2., 3.)),
+        (23, Vector3::new(1., 2., 3.)),
+    ] {
         let mut r = initialized(version);
         let fx = r.receive(addr(1111), &rotation(0, 2), 2);
         let EventKind::Sample { sample } = &fx.events.last().unwrap().kind else {
@@ -504,19 +508,24 @@ fn protocol_22_acceleration_and_axes_adaptation_do_not_double_mount() {
         let mut body = floats(&[1.0, 2.0, 3.0]);
         body.push(0);
         r.receive(addr(1111), &wire(4, 3, &body), 3);
-        let expected = if version == 22 {
-            Vector3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            }
-        } else {
-            Vector3 {
-                x: 2.0,
-                y: -1.0,
-                z: 3.0,
-            }
+        assert_eq!(
+            r.devices[MAC].sensors[&0]
+                .acceleration
+                .as_ref()
+                .unwrap()
+                .value,
+            expected
+        );
+        let mut packed = vec![0];
+        for value in [0i16, 0, 0, 32767, 128, 256, 384] {
+            packed.extend(value.to_be_bytes());
+        }
+        let fx = r.receive(addr(1111), &wire(23, 4, &packed), 4);
+        let EventKind::Sample { sample } = &fx.events.last().unwrap().kind else {
+            panic!()
         };
+        assert_eq!(sample.packet_acceleration, Some(Vector3::new(1., 2., 3.)));
+        assert_eq!(sample.server_acceleration, Some(expected));
         assert_eq!(
             r.devices[MAC].sensors[&0]
                 .acceleration

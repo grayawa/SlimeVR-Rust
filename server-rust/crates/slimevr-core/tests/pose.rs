@@ -985,3 +985,35 @@ fn walking_keeps_both_saved_angles_when_one_sensor_disagrees() {
         .iter()
         .all(|p| !p.calibration.mounting_reset_done));
 }
+
+#[test]
+fn walking_uses_imu_receive_times_across_batched_pose_ticks() {
+    // Two 100 ms pulses one second apart move a stationary tracker by one meter.
+    // The solver wakes after a 60 ms gap at the end of the first pulse.
+    let mut e = walk_engine();
+    for i in 0..=800 {
+        let received = 20 + i * 10;
+        let at = if (8..14).contains(&i) { 160 } else { received };
+        let mut s = sample(at, Q::IDENTITY, 1);
+        s.socket_received_at_ms = Some(received);
+        let x = match i {
+            0..=9 => 10.,
+            100..=109 => -10.,
+            _ => 0.,
+        };
+        s.server_acceleration = Some(V::new(x, 0., 0.));
+        e.sample(&s).unwrap();
+        if at == received {
+            e.set_head(
+                at,
+                HeadPose {
+                    rotation: Q::IDENTITY,
+                    position: Some(V::new(0., 1.7, -(i.min(110) as f32 / 110.))),
+                },
+            )
+            .unwrap();
+            e.tick(at).unwrap();
+        }
+    }
+    assert_eq!(e.walk_status(), WalkStatus::Ready);
+}

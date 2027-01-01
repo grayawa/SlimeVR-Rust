@@ -11,6 +11,17 @@ use slimevr_core::{
 };
 
 impl Service {
+    pub(super) fn walk_notice(engine: &PoseEngine) -> Wire {
+        let trackers: Vec<_> = engine
+            .walk_measurements()
+            .map(|(_, measurement)| measurement)
+            .collect();
+        Wire::Text(
+            json!({"type":"step_mounting_status","status":engine.walk_status(),
+            "head_distance_m":engine.walk_head_distance(),"trackers":trackers})
+            .to_string(),
+        )
+    }
     pub(super) fn legacy_input(
         &mut self,
         text: &str,
@@ -20,6 +31,14 @@ impl Service {
         let value: serde_json::Value =
             serde_json::from_str(text).map_err(|_| "invalid JSON command")?;
         match value["type"].as_str() {
+            Some("step_mounting") => {
+                let action = serde_json::from_value(value["action"].clone())
+                    .map_err(|_| "invalid step mounting action")?;
+                let input = SceneInput::StepMounting { at_ms: at, action };
+                engine.scene_input(input.clone())?;
+                self.changes.push(input);
+                Ok(vec![Self::walk_notice(engine)])
+            }
             Some("config") => Ok(Vec::new()),
             Some("pos") => {
                 if value["tracker_id"].as_i64() != Some(0) {

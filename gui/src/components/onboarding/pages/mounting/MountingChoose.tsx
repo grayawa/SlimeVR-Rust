@@ -6,13 +6,85 @@ import classNames from 'classnames';
 import { Typography } from '@/components/commons/Typography';
 import { Button } from '@/components/commons/Button';
 
+import { ResetButton } from '@/components/home/ResetButton';
+import { ResetType } from 'solarxr-protocol';
+import { useWebsocketAPI } from '@/hooks/websocket-api';
+
 export function MountingChoose() {
   const { l10n } = useLocalization();
   const { applyProgress, skipSetup, state } = useOnboarding();
   const [animated, setAnimated] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
 
+  const [walking, setWalking] = useState(false);
+  const [prepared, setPrepared] = useState(false);
+  const [started, setStarted] = useState(false);
+  const { walkStatus, stepMounting, isConnected } = useWebsocketAPI();
+
   applyProgress(0.55);
+
+  if (walking) {
+    const status = prepared ? (started ? walkStatus : 'idle') : 'prepare';
+    const action = status === 'ready' ? 'apply' : 'start';
+    return (
+      <div className="flex flex-col items-center justify-center h-full px-4 overflow-y-auto">
+        <div className="flex flex-col gap-5 max-w-xl bg-background-60 rounded-lg p-6">
+          <Typography variant="main-title">
+            {l10n.getString('onboarding-choose_mounting-step_mounting')}
+          </Typography>
+          <Typography>{l10n.getString('walk-guide')}</Typography>
+          <div className="p-4 rounded-lg bg-background-70">
+            <Typography>{l10n.getString('walk-' + status)}</Typography>
+          </div>
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (started) stepMounting('cancel');
+                setStarted(false);
+                setPrepared(false);
+                setWalking(false);
+              }}
+            >
+              {l10n.getString('onboarding-automatic_mounting-prev_step')}
+            </Button>
+            {status === 'prepare' && (
+              <ResetButton
+                type={ResetType.Full}
+                onReseted={() => setPrepared(true)}
+              />
+            )}
+            {status === 'done' && (
+              <Button
+                variant="primary"
+                to={
+                  state.alonePage ? '/' : '/onboarding/body-proportions/scaled'
+                }
+              >
+                {l10n.getString(
+                  state.alonePage
+                    ? 'onboarding-automatic_mounting-return-home'
+                    : 'onboarding-automatic_mounting-next'
+                )}
+              </Button>
+            )}
+            {!['prepare', 'waiting', 'recording', 'done'].includes(status) && (
+              <Button
+                variant="primary"
+                disabled={!isConnected}
+                onClick={() => {
+                  setStarted(true);
+                  stepMounting(action);
+                }}
+              >
+                {l10n.getString('walk-' + action)}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -28,7 +100,7 @@ export function MountingChoose() {
           </div>
           <div
             className={classNames(
-              'grid xs:grid-cols-2 w-full xs:flex-row mobile:flex-col gap-4 [&>div]:grow'
+              'grid xs:grid-cols-2 lg:grid-cols-3 w-full xs:flex-row mobile:flex-col gap-4 [&>div]:grow'
             )}
           >
             <div
@@ -71,6 +143,28 @@ export function MountingChoose() {
                   {l10n.getString('onboarding-manual_mounting-auto_mounting')}
                 </Button>
               </div>
+            </div>
+            <div
+              className={classNames(
+                'rounded-lg p-4 flex flex-col gap-4 max-w-sm',
+                state.alonePage ? 'bg-background-60' : 'bg-background-70'
+              )}
+            >
+              <Typography variant="main-title" bold>
+                {l10n.getString('onboarding-choose_mounting-step_mounting')}
+              </Typography>
+              <Typography>
+                {l10n.getString(
+                  'onboarding-choose_mounting-step_mounting-description'
+                )}
+              </Typography>
+              <Button
+                variant={state.alonePage ? 'tertiary' : 'secondary'}
+                className="self-start mt-auto"
+                onClick={() => setWalking(true)}
+              >
+                {l10n.getString('onboarding-choose_mounting-step_mounting')}
+              </Button>
             </div>
             <div
               className={classNames(

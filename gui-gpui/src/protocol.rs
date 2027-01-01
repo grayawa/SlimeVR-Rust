@@ -99,6 +99,7 @@ impl ResetKind {
 
 #[derive(Clone, Debug)]
 pub enum Command {
+    StepMounting(&'static str),
     Reset(ResetKind),
     Pause(bool),
     Assign {
@@ -199,6 +200,11 @@ pub fn encode(command: &Command, tx: u32) -> Vec<u8> {
         }
         Command::Rpc { name, value } => {
             crate::rpc_generated::encode_rpc(name, value, tx).unwrap_or_default()
+        }
+        Command::StepMounting(action) => {
+            serde_json::json!({"type":"step_mounting","action":action})
+                .to_string()
+                .into_bytes()
         }
         Command::PubSub(value) => crate::rpc_generated::encode_pubsub(value).unwrap_or_default(),
         Command::Reset(kind) => rpc_frame(rpc::RpcMessage::ResetRequest, tx, |f| {

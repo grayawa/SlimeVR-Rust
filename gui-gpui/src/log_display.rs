@@ -65,6 +65,32 @@ pub fn describe(l: &Localizer, source: &str, message: &str, mut level: LogLevel)
     DisplayLog { summary, level }
 }
 
+/// Compare the head with the tracker showing the greatest absolute distance error.
+pub fn walk_distances(l: &Localizer, value: &Value) -> Option<String> {
+    let head = value["head_distance_m"].as_f64()?;
+    let (body, distance, _) = value["trackers"]
+        .as_array()?
+        .iter()
+        .filter_map(|t| {
+            Some((
+                t["body"].as_str()?,
+                t["distance_m"].as_f64()?,
+                t["error_m"].as_f64()?,
+            ))
+        })
+        .max_by(|a, b| a.2.total_cmp(&b.2))?;
+    let body = l.text(&format!("body_part-{}", body.to_ascii_uppercase()));
+    Some(format_message(
+        l,
+        "walk-distances",
+        &[
+            ("head", format!("{head:.2}")),
+            ("body", body),
+            ("distance", format!("{distance:.2}")),
+        ],
+    ))
+}
+
 fn event(l: &Localizer, kind: &str, v: &Value) -> String {
     let text = |key: &str| l.text(&format!("native-log-{key}"));
     let fmt = |key: &str, values: &[(&str, String)]| format_message(l, key, values);
@@ -153,6 +179,21 @@ fn event(l: &Localizer, kind: &str, v: &Value) -> String {
         } else {
             "steam-out"
         }),
+        "step_mounting" => {
+            let title = l.text("onboarding-choose_mounting-step_mounting");
+            let phase = match status.as_str() {
+                Some("idle") => text("walk-cancel"),
+                Some("distance") => text("walk-distance"),
+                Some(s) => l.text(&format!("walk-{s}")),
+                None => return title,
+            };
+            let mut line = format!("{title} · {phase}");
+            if let Some(detail) = walk_distances(l, v) {
+                line.push_str(" · ");
+                line.push_str(&detail);
+            }
+            line
+        }
         "reset_complete" => text(match v["kind"].as_str() {
             Some("Yaw") => "yaw",
             Some("Mounting") => "mount",
@@ -326,6 +367,13 @@ mod tests {
     fn localized_events_and_fallbacks() {
         let l = Localizer::new("zh-Hans").unwrap();
         let summary = |raw| describe(&l, "backend", raw, Info).summary;
+        let report = summary(
+            r#"{"type":"step_mounting","status":"distance","head_distance_m":1.25,"trackers":[{"body":"chest","distance_m":1.2,"error_m":0.05},{"body":"left_lower_leg","distance_m":0.5,"error_m":0.75}]}"#,
+        );
+        assert!(
+            report.contains("左小腿") && report.contains("1.25") && report.contains("0.50"),
+            "{report}"
+        );
         assert_eq!(
             summary(r#"{"type":"transport_state","timed_out":true,"device_key":"abc"}"#),
             "追踪器连接超时 · abc"

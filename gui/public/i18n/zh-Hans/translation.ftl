@@ -1686,3 +1686,20 @@ bvh-saved-title = BVH 录制已保存
 bvh-saved-description = 已保存 { $frames } 帧，文件位于运行服务端的电脑上：
 
 rust-development-preview = 独立开发预览
+
+onboarding-choose_mounting-step_mounting = 步行校准
+onboarding-choose_mounting-step_mounting-description = 戴上头显，向前直走几步，用头显和追踪器的移动方向估算佩戴角度。此功能仍在测试中。
+walk-guide = 请在安全边界内留出约 1 至 2 米的平坦空地。戴好头显和追踪器，面朝前方，自然垂下双臂。行走时保持朝向，停下后站稳。
+walk-prepare = 站在起点，保持标准重置姿势，先完成一次完整重置。
+walk-idle = 准备好后点击开始，等到提示再向前走。
+walk-start = 开始步行校准
+walk-waiting = 现在请向前直走几步，在安全边界内停下并保持静止。
+walk-recording = 正在采集。走完后原地站稳，等待计算结果。
+walk-ready = 测量完成。请在一分钟内应用佩戴角度，或返回并放弃本次结果。
+walk-apply = 应用校准
+walk-done = 已应用步行校准。请抬腿检查追踪效果。
+walk-timeout = 已超时。回到起点再试一次，走完后保持静止。
+walk-head = 请检查头显位置追踪，确认 SteamVR 中的头显正在移动后重试。
+walk-sensors = 请确认已恢复追踪，且已分配的追踪器在线并持续发送旋转和加速度数据。
+walk-reset = 请返回上一步，重新进行完整重置。
+walk-distance = 头显与追踪器的位移差异过大或行走距离过短。请回到起点，向前直走约 1 至 2 米后站稳。

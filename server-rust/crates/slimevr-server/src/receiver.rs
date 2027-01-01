@@ -775,11 +775,7 @@ fn process_packet(
                 sample.server_rotation = Some(server);
                 sample.compatibility_fallback = fallback;
                 if let Some(a) = acceleration {
-                    let server = if d.handshake.protocol_version >= 22 {
-                        a
-                    } else {
-                        a.legacy_acceleration_to_server()
-                    };
+                    let server = a.udp_acceleration_to_server(d.handshake.protocol_version);
                     s.acceleration = Some(Timed {
                         value: server,
                         received_at_ms: at,
@@ -800,11 +796,7 @@ fn process_packet(
         } => {
             if let Some(s) = d.sensors.get_mut(&sensor_id) {
                 recover_sensor(s, &d.key, at, fx);
-                let server = if d.handshake.protocol_version >= 22 {
-                    acceleration
-                } else {
-                    acceleration.legacy_acceleration_to_server()
-                };
+                let server = acceleration.udp_acceleration_to_server(d.handshake.protocol_version);
                 s.acceleration = Some(Timed {
                     value: server,
                     received_at_ms: at,

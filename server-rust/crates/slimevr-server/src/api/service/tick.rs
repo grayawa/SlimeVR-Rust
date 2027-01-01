@@ -90,6 +90,27 @@ impl Service {
     }
     pub fn after_tick(&mut self, engine: &PoseEngine, receiver: &Receiver, at: u64) {
         self.sync_pose_config(engine);
+        if self.last_walk != engine.walk_status() {
+            self.last_walk = engine.walk_status();
+            let trackers: Vec<_> = engine
+                .walk_measurements()
+                .map(|(key, measurement)| {
+                    let mut fields = serde_json::json!(measurement);
+                    if let Some(device) = receiver.devices.get(key) {
+                        fields["protocol_version"] = device.handshake.protocol_version.into();
+                    }
+                    fields
+                })
+                .collect();
+            crate::logging::diagnostic(
+                crate::log_level::LogLevel::Info,
+                &serde_json::json!({
+                    "type": "step_mounting", "status": self.last_walk, "at_ms": at,
+                    "head_distance_m": engine.walk_head_distance(), "trackers": trackers,
+                }),
+            );
+            let _ = self.events.send(Self::walk_notice(engine));
+        }
         self.update_tap_setup(receiver, at);
         if at >= self.next_diagnostics {
             self.next_diagnostics = at.saturating_add(1000);

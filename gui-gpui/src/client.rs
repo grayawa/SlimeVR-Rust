@@ -383,6 +383,7 @@ impl Client {
             Command::ReadSettings
                 | Command::ReadVrchat
                 | Command::Rpc { .. }
+                | Command::StepMounting(_)
                 | Command::PubSub(_)
                 | Command::Batch(_)
                 | Command::FeedConfig(..)
@@ -406,6 +407,7 @@ impl Client {
             Command::Rpc { .. }
             | Command::PubSub(_)
             | Command::Batch(_)
+            | Command::StepMounting(_)
             | Command::FeedConfig(..) => (),
             Command::Reset(kind) => {
                 let feed = s.feed.as_ref().ok_or("Waiting for device data")?;
@@ -579,7 +581,10 @@ async fn run(
                                 if request.session != session { continue; }
                                 shared.log(LogLevel::Debug, format!("tx={} {}", request.tx, match &request.command { Command::Rpc { name, .. } => name.as_str(), Command::PubSub(_) => "PubSub", Command::Batch(_) => "batch", Command::FeedConfig(..)=>"feed", _ => "tracker command" }));
                                 let frame = protocol::encode(&request.command, request.tx);
-                                match tokio::time::timeout(Duration::from_secs(2), socket.send(Message::Binary(frame.into()))).await {
+                                let message = if matches!(request.command, Command::StepMounting(_)) {
+                                    Message::Text(String::from_utf8(frame).expect("JSON is UTF-8").into())
+                                } else { Message::Binary(frame.into()) };
+                                match tokio::time::timeout(Duration::from_secs(2), socket.send(message)).await {
                                     Ok(Ok(())) => (),
                                     _ => break "SolarXR send timed out or failed".into(),
                                 }
@@ -602,7 +607,8 @@ async fn run(
                                     if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text)
                                         {
                                         if value["type"] != "backend_error" {
-                                            shared.rpc(vec![("BackendNotice".into(), 0, value)]);
+                                            let name=if value["type"]=="step_mounting_status" {"StepMounting"}else{"BackendNotice"};
+                                            shared.rpc(vec![(name.into(), 0, value)]);
                                             continue;
                                         }
                                             let error = value["message"].as_str().unwrap_or("Backend request failed").to_string();

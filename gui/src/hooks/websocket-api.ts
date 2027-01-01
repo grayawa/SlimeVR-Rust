@@ -30,6 +30,8 @@ export interface WebSocketApi {
   timedOut: boolean;
   reconnect: () => void;
   backendInfo: BackendInfo | null;
+  walkStatus: string;
+  stepMounting: (action: 'start' | 'cancel' | 'apply') => void;
   backendError: string | null;
   clearBackendError: () => void;
   backendNotice: DriverNotice | null;
@@ -59,6 +61,7 @@ export function useProvideWebsocketApi(): WebSocketApi {
   const rpcPacketCounterRef = useRef<number>(0);
   const readRequests = useRef(new ReadRequestCache());
   const [backendInfo, setBackendInfo] = useState<BackendInfo | null>(null);
+  const [walkStatus, setWalkStatus] = useState('idle');
   const [backendError, setBackendError] = useState<string | null>(null);
   const [backendNotice, setBackendNotice] = useState<DriverNotice | null>(null);
   const seenBackendNotices = useRef(new Set<DriverNotice>());
@@ -100,6 +103,7 @@ export function useProvideWebsocketApi(): WebSocketApi {
       wasClean: event.wasClean,
       url: webSocketRef.current?.url,
     });
+    setWalkStatus('idle');
     setConnected(false);
     setBackendInfo(null);
   };
@@ -118,6 +122,7 @@ export function useProvideWebsocketApi(): WebSocketApi {
           setBackendNotice(driverNotice);
         }
       }
+      if (notice?.type === 'step_mounting_status') setWalkStatus(notice.status);
       if (notice?.type === 'backend_error') setBackendError(notice.message);
       if (notice?.type === 'backend_file_saved' && notice.kind === 'bvh')
         setSavedBVH(notice.file);
@@ -286,6 +291,13 @@ export function useProvideWebsocketApi(): WebSocketApi {
   return {
     isConnected,
     backendInfo,
+    walkStatus,
+    stepMounting: (action) => {
+      const socket = webSocketRef.current;
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'step_mounting', action }));
+      }
+    },
     backendError,
     clearBackendError: () => setBackendError(null),
     backendNotice,

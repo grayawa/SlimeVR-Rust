@@ -36,6 +36,7 @@ impl SlimeView {
                     cx.notify();
                     return;
                 }
+                this.leave_walk();
                 this.mounting_wait = None;
                 this.mounting_target = None;
                 this.form_values
@@ -124,17 +125,29 @@ impl SlimeView {
         if method == "automatic" {
             return self.automatic_mounting(width, height, window, cx);
         }
-        let card_width = if width < 720. { width.min(500.) } else { 327. };
+        if method == "step" {
+            return self.walk_page(width, height, window, cx);
+        }
+        let card_width = if width < 840. {
+            width.min(500.)
+        } else {
+            ((width - 32.) / 3.).min(327.)
+        };
         let mut choices = div()
             .flex()
             .gap_4()
-            .when(width < 720., |d| d.flex_col())
-            .when(width >= 720., |d| d.flex_row());
+            .when(width < 840., |d| d.flex_col())
+            .when(width >= 840., |d| d.flex_row());
         for (method, label, button_id) in [
             (
                 "automatic",
                 "auto_mounting",
                 "onboarding-manual_mounting-auto_mounting",
+            ),
+            (
+                "step",
+                "step_mounting",
+                "onboarding-choose_mounting-step_mounting",
             ),
             (
                 "manual",
@@ -209,7 +222,11 @@ impl SlimeView {
                 div()
                     .v_flex()
                     .gap_1()
-                    .w(px(if width < 720. { card_width } else { 670. }))
+                    .w(px(if width < 840. {
+                        card_width
+                    } else {
+                        card_width * 3. + 32.
+                    }))
                     .child(
                         div()
                             .text_2xl()
@@ -232,6 +249,104 @@ impl SlimeView {
                         })),
                 )
             })
+            .into_any_element()
+    }
+    pub(super) fn leave_walk(&mut self) {
+        if self.form_value("mounting-method", "choose") == "step" {
+            if self.mounting_step() > 0 {
+                let _ = self.client.send(Command::StepMounting("cancel"));
+            }
+            self.form_values.remove("mounting-method");
+            self.mounting_wait = None;
+        }
+    }
+    fn walk_page(
+        &self,
+        width: f32,
+        height: f32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let width = width.min(620.);
+        let status = if self.mounting_step() == 0 {
+            "prepare"
+        } else {
+            self.snapshot
+                .rpc
+                .get("StepMounting")
+                .and_then(|r| r.value["status"].as_str())
+                .unwrap_or("idle")
+        };
+        let distances = self
+            .snapshot
+            .rpc
+            .get("StepMounting")
+            .filter(|_| matches!(status, "distance" | "ready"))
+            .and_then(|r| slimevr_gpui::log_display::walk_distances(&self.l10n, &r.value));
+        let mut buttons = div().h_flex().gap_3().child(self.mounting_back(cx));
+        let connected = self.snapshot.connection == Connection::Connected;
+        buttons = match status {
+            "prepare" => buttons.child(self.wizard_reset(ResetKind::Full, 1, cx)),
+            "done" => buttons.child(
+                Button::new("walk-done")
+                    .primary()
+                    .label(self.text(if self.in_onboarding() {
+                        "onboarding-automatic_mounting-next"
+                    } else {
+                        "onboarding-automatic_mounting-return-home"
+                    }))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.in_onboarding() {
+                            this.onboarding_to(slimevr_gpui::onboarding::Step::Height, cx);
+                        } else {
+                            this.go(Page::Home, cx);
+                        }
+                    })),
+            ),
+            "waiting" | "recording" => buttons,
+            _ => {
+                let action = if status == "ready" { "apply" } else { "start" };
+                buttons.child(
+                    Button::new("walk-action")
+                        .primary()
+                        .disabled(!connected)
+                        .label(self.text(&format!("walk-{action}")))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.send(Command::StepMounting(action), cx)
+                        })),
+                )
+            }
+        };
+        div()
+            .v_flex()
+            .min_h(px(height))
+            .justify_center()
+            .items_center()
+            .child(
+                div()
+                    .v_flex()
+                    .gap_5()
+                    .rounded_lg()
+                    .p_6()
+                    .bg(cx.theme().popover)
+                    .w(px(width))
+                    .child(
+                        div()
+                            .text_2xl()
+                            .font_bold()
+                            .child(self.text("onboarding-choose_mounting-step_mounting")),
+                    )
+                    .child(self.paragraph("walk-guide", width - 48., window))
+                    .child(
+                        div()
+                            .rounded_lg()
+                            .bg(cx.theme().background)
+                            .p_4()
+                            .child(self.paragraph(&format!("walk-{status}"), width - 80., window)),
+                    )
+                    .when_some(distances, |d, detail| d.child(detail))
+                    .child(buttons),
+            )
             .into_any_element()
     }
     fn wizard_reset(&self, kind: ResetKind, next: u8, cx: &mut Context<Self>) -> Button {

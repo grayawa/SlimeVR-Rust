@@ -841,6 +841,183 @@ fn external_sources_clear_positions_on_rotation_only_timeout_and_clear_mounting_
     assert!(!p.feet_mounting_completed);
 }
 
+use slimevr_core::pose::{SceneInput, WalkAction, WalkStatus};
+
+fn walk_action(e: &mut PoseEngine, action: WalkAction) {
+    e.scene_input(SceneInput::StepMounting {
+        at_ms: e.snapshot().at_ms,
+        action,
+    })
+    .unwrap();
+}
+fn walk_frame(e: &mut PoseEngine, at: u64, x: f32, z: f32) {
+    e.set_head(
+        at,
+        HeadPose {
+            rotation: Q::IDENTITY,
+            position: Some(V::new(0., 1.7, z)),
+        },
+    )
+    .unwrap();
+    let mut s = sample(at, Q::IDENTITY, 1);
+    s.server_acceleration = Some(V::new(x, 0., 0.));
+    e.sample(&s).unwrap();
+    e.tick(at).unwrap();
+}
+fn walk_engine() -> PoseEngine {
+    let mut c = config();
+    c.save_mounting_reset = true;
+    let mut e = PoseEngine::new(c).unwrap();
+    walk_frame(&mut e, 0, 0., 0.);
+    e.reset(0, ResetKind::Full).unwrap();
+    walk_frame(&mut e, 10, 0., 0.);
+    walk_action(&mut e, WalkAction::Start);
+    assert_eq!(e.walk_status(), WalkStatus::Waiting);
+    e
+}
+
+#[test]
+fn walking_corrects_yaw_after_confirmation_and_rejects_short_walks() {
+    for distance in [0., 0.45, 1.] {
+        let mut e = walk_engine();
+        for i in 0..=350 {
+            let x = if i <= 100 {
+                1.
+            } else if i <= 200 {
+                -1.
+            } else {
+                0.
+            };
+            walk_frame(
+                &mut e,
+                20 + i * 10,
+                x,
+                -distance * (i.min(200) as f32 / 200.),
+            );
+        }
+        assert!(e.export_config().tracker_mounting_resets.is_empty());
+        if distance < 1. {
+            assert_eq!(e.walk_status(), WalkStatus::Distance);
+            walk_action(&mut e, WalkAction::Apply);
+            assert!(e.export_config().tracker_mounting_resets.is_empty());
+        } else {
+            assert_eq!(e.walk_status(), WalkStatus::Ready);
+            walk_action(&mut e, WalkAction::Apply);
+            let fix = e.export_config().tracker_mounting_resets["device/0"];
+            assert!((fix.inv().rotate(V::new(1., 0., 0.)) - V::new(0., 0., -1.)).len() < 0.001);
+            assert_eq!(e.walk_status(), WalkStatus::Done);
+        }
+    }
+}
+#[test]
+fn walking_requires_position_reset_and_live_samples() {
+    let mut e = PoseEngine::new(config()).unwrap();
+    walk_action(&mut e, WalkAction::Start);
+    assert_eq!(e.walk_status(), WalkStatus::Head);
+    walk_frame(&mut e, 0, 0., 0.);
+    walk_action(&mut e, WalkAction::Start);
+    assert_eq!(e.walk_status(), WalkStatus::Reset);
+    let mut e = walk_engine();
+    for i in 1..=100 {
+        walk_frame(&mut e, 10 + i * 100, 0., 0.);
+    }
+    assert_eq!(e.walk_status(), WalkStatus::Timeout);
+    walk_action(&mut e, WalkAction::Start);
+    walk_action(&mut e, WalkAction::Cancel);
+    assert_eq!(e.walk_status(), WalkStatus::Idle);
+    walk_action(&mut e, WalkAction::Start);
+    for at in [10110, 10210, 10310] {
+        e.set_head(
+            at,
+            HeadPose {
+                rotation: Q::IDENTITY,
+                position: Some(V::UP),
+            },
+        )
+        .unwrap();
+        e.sample(&sample(at, Q::IDENTITY, 1)).unwrap();
+        e.tick(at).unwrap();
+    }
+    assert_eq!(e.walk_status(), WalkStatus::Sensors);
+}
+
+#[test]
+fn walking_keeps_both_saved_angles_when_one_sensor_disagrees() {
+    let mut c = config();
+    c.save_mounting_reset = true;
+    let mut second = c.bindings[0].clone();
+    second.sensor_id = 1;
+    second.body = BodyPosition::Hip;
+    c.bindings.push(second);
+    c.tracker_mounting_resets
+        .insert("device/0".into(), Q::rotation_y(0.35));
+    c.tracker_mounting_resets
+        .insert("device/1".into(), Q::rotation_y(-0.7));
+    let mut e = PoseEngine::new(c.clone()).unwrap();
+    for i in 0..=360 {
+        let at = i * 10;
+        let mut stationary = sample(at, Q::IDENTITY, 1);
+        stationary.sensor_id = 1;
+        stationary.server_acceleration = Some(V::ZERO);
+        e.sample(&stationary).unwrap();
+        let a = match i {
+            2..=102 => 1.,
+            103..=202 => -1.,
+            _ => 0.,
+        };
+        walk_frame(&mut e, at, a, -(i.min(200) as f32 / 200.));
+        if i == 0 {
+            e.reset(at, ResetKind::Full).unwrap();
+        }
+        if i == 1 {
+            walk_action(&mut e, WalkAction::Start);
+        }
+    }
+    assert_eq!(e.walk_status(), WalkStatus::Distance);
+    walk_action(&mut e, WalkAction::Apply);
+    assert_eq!(
+        e.export_config().tracker_mounting_resets,
+        c.tracker_mounting_resets
+    );
+    assert!(e
+        .snapshot()
+        .trackers
+        .iter()
+        .all(|p| !p.calibration.mounting_reset_done));
+}
+
+#[test]
+fn walking_uses_imu_receive_times_across_batched_pose_ticks() {
+    // Two 100 ms pulses one second apart move a stationary tracker by one meter.
+    // The solver wakes after a 60 ms gap at the end of the first pulse.
+    let mut e = walk_engine();
+    for i in 0..=800 {
+        let received = 20 + i * 10;
+        let at = if (8..14).contains(&i) { 160 } else { received };
+        let mut s = sample(at, Q::IDENTITY, 1);
+        s.socket_received_at_ms = Some(received);
+        let x = match i {
+            0..=9 => 10.,
+            100..=109 => -10.,
+            _ => 0.,
+        };
+        s.server_acceleration = Some(V::new(x, 0., 0.));
+        e.sample(&s).unwrap();
+        if at == received {
+            e.set_head(
+                at,
+                HeadPose {
+                    rotation: Q::IDENTITY,
+                    position: Some(V::new(0., 1.7, -(i.min(110) as f32 / 110.))),
+                },
+            )
+            .unwrap();
+            e.tick(at).unwrap();
+        }
+    }
+    assert_eq!(e.walk_status(), WalkStatus::Ready);
+}
+
 #[test]
 fn hybrid_limits_lead_and_reseeds_after_a_gap_or_duplicate_timestamp() {
     let mut c = config();

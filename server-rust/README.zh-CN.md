@@ -89,7 +89,7 @@ cargo run --locked -p slimevr-server -- decode 000000000000000000000001
 | flex/position `26/27`             | 保存接收值，position 不刷新方向新鲜度                                              |
 | Serial/config ACK/protocol change | 原始录制与诊断；设备磁力计 SET_CONFIG / ACK 已接通，包 200 沿用原版忽略协商的行为  |
 
-`TrackerSample` 同时保留 packet 与 server 坐标值。方向仅执行 UDP 固有的 `q_server = q_axes × q_packet`，其中 `q_axes` 是绕 X 轴 `−π/2`。加速度在协议 `<22` 时转换为 `(y,−x,z)`，协议 `≥22` 时直接使用。板端 `IMU_ROTATION` 由固件应用，佩戴校准由核心校准层应用。
+`TrackerSample` 同时保留 packet 与 server 坐标值。方向仅执行 UDP 固有的 `q_server = q_axes × q_packet`，其中 `q_axes` 是绕 X 轴 `−π/2`。加速度按 UDP 握手协议版本转换。版本 21 及以下采用 `(y,−x,z)`，版本 22 采用 `(−x,−y,z)`，版本 23 及以上采用 `(x,y,z)`。独立加速度包和紧凑组合包共用这套规则。板端 `IMU_ROTATION` 由固件应用，佩戴校准由核心校准层应用。
 
 `received_at_ms` 使用本次运行的单调处理时刻，驱动状态机与 replay；可选 `socket_received_at_ms` 保存 UDP socket 接收时刻，用于姿态年龄与排队延迟。设备采样时刻字段 `sensor_timestamp_us` 在当前协议中为 `null`。缺失温度、电压等为 `null`，已接收值保留各自更新时间。诊断字段按协议实际提供的数据产生。
 

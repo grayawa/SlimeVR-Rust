@@ -34,7 +34,7 @@ impl Quaternion {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct Vector3 {
     pub x: f32,
     pub y: f32,
@@ -42,6 +42,15 @@ pub struct Vector3 {
 }
 
 impl Vector3 {
+    /// SlimeVR UDP firmware reports acceleration in protocol-specific sensor axes.
+    pub fn udp_acceleration_to_server(self, protocol: u32) -> Self {
+        match protocol {
+            0..=21 => self.legacy_acceleration_to_server(),
+            22 => Self::new(-self.x, -self.y, self.z),
+            _ => self,
+        }
+    }
+
     pub fn legacy_acceleration_to_server(self) -> Self {
         // SENSOR_OFFSET_CORRECTION: -pi/2 around Z, used only below protocol 22.
         Self {

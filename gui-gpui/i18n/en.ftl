@@ -395,3 +395,6 @@ native-log-audio = No audio output device is available
 native-log-connection-refused = Connection refused
 native-stay-aligned-save-error = Configuration needs confirmation. Check the connection and retry.
 native-stay-aligned-retry = Retry this step
+native-log-walk-distances = Headset { $head } m · Largest deviation at { $body } ({ $distance } m)
+native-log-walk-cancel = Cancelled
+native-log-walk-distance = Distance check failed

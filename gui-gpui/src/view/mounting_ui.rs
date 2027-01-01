@@ -277,6 +277,12 @@ impl SlimeView {
                 .and_then(|r| r.value["status"].as_str())
                 .unwrap_or("idle")
         };
+        let distances = self
+            .snapshot
+            .rpc
+            .get("StepMounting")
+            .filter(|_| matches!(status, "distance" | "ready"))
+            .and_then(|r| slimevr_gpui::log_display::walk_distances(&self.l10n, &r.value));
         let mut buttons = div().h_flex().gap_3().child(self.mounting_back(cx));
         let connected = self.snapshot.connection == Connection::Connected;
         buttons = match status {
@@ -338,6 +344,7 @@ impl SlimeView {
                             .p_4()
                             .child(self.paragraph(&format!("walk-{status}"), width - 80., window)),
                     )
+                    .when_some(distances, |d, detail| d.child(detail))
                     .child(buttons),
             )
             .into_any_element()

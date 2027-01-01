@@ -12,7 +12,15 @@ use slimevr_core::{
 
 impl Service {
     pub(super) fn walk_notice(engine: &PoseEngine) -> Wire {
-        Wire::Text(json!({"type":"step_mounting_status","status":engine.walk_status()}).to_string())
+        let trackers: Vec<_> = engine
+            .walk_measurements()
+            .map(|(_, measurement)| measurement)
+            .collect();
+        Wire::Text(
+            json!({"type":"step_mounting_status","status":engine.walk_status(),
+            "head_distance_m":engine.walk_head_distance(),"trackers":trackers})
+            .to_string(),
+        )
     }
     pub(super) fn legacy_input(
         &mut self,

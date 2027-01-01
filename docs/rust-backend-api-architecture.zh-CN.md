@@ -33,7 +33,7 @@ API 按配置、传输连接、应用状态和领域请求组织模块。`api/mo
 
 ## 步行校准
 
-GPUI 与 Tauri 通过现有 WebSocket 发送 JSON 文本帧 `{"type":"step_mounting","action":"start"}`。操作包括开始采样 `start`、放弃结果 `cancel` 和应用结果 `apply`。服务端向请求方返回 `step_mounting_status`，并在解算状态变化时广播同类消息。服务端共享一次测量，所有连接都能看到状态变化。
+GPUI 与 Tauri 通过现有 WebSocket 发送 JSON 文本帧 `{"type":"step_mounting","action":"start"}`。操作包括开始采样 `start`、放弃结果 `cancel` 和应用结果 `apply`。服务端向请求方返回 `step_mounting_status`，并在解算状态变化时广播同类消息。服务端共享一次测量，所有连接都能看到状态变化。`head_distance_m` 和 `trackers` 提供头显及各传感器的水平位移，距离检查完成前位移字段为 `null`。
 
 `status` 依次为待机 `idle`、等待起步 `waiting`、采集中 `recording`、待确认 `ready` 和已应用 `done`。仅 `ready` 状态接受应用操作。失败状态包括 `head`（头显定位）、`sensors`（传感器或采集条件变化）、`reset`（需要完整重置）、`timeout`（超时）和 `distance`（位移检查失败）。参见[步行校准](rust-calibration-autobone.zh-CN.md#步行校准实验性)。
 
